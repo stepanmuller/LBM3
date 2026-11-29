@@ -184,6 +184,7 @@ void updateSingleGrid( GridStruct &Grid )
 	{
 		OpenBCArrayStruct &OpenBC = Grid.openBCs[ openBCID ];
 		auto indexView = OpenBC.indexArray.getConstView();
+		auto sourceView = OpenBC.sourceArray.getConstView();
 		auto dRhoRefView = OpenBC.dRhoRefArray.getView();
 		auto uNormalRefView = OpenBC.uNormalRefArray.getView();
 		auto dRhoCumulativeView = OpenBC.dRhoCumulativeArray.getView();
@@ -199,7 +200,6 @@ void updateSingleGrid( GridStruct &Grid )
 			bool trackFlow = true;
 			if ( wallMap == -2 ) trackFlow = false; // fluid cell under an interface overlap -> dont track flow
 			
-			// read wallData if this is a wall adjacent cell. So far only unpack wallID and interfaceOverlapMarker
 			// read wallData if this is a wall adjacent cell. So far only unpack wallID and interfaceOverlapMarker
 			uint32_t wallData = 0u;
 			int wallID = -1; 
@@ -222,10 +222,110 @@ void updateSingleGrid( GridStruct &Grid )
 			int outerNormalX, outerNormalY, outerNormalZ;
 			getOuterNormal( iCell, jCell, kCell, outerNormalX, outerNormalY, outerNormalZ, Info ); 
 			
-			// read known f only, calculate dRhoZ along the way
+			// count adjacent faces -> this informs about cell type, 1=face cell, 2=edge cell, 3=corner cell
+			const int adjacentFaceCount = ( outerNormalX != 0 ) + ( outerNormalY != 0 ) + ( outerNormalZ != 0 );
+			
+			// get BC
+			BCStruct BC;
+			getOpenBC( BC, iCell, jCell, kCell, Info );
+			
+			// allocate f, index arrays and macroscopic variables of an interior source cell
 			float f[27];
 			int cellIndex[27];
 			int fIndex[27];
+			int cellSource;
+			float dRhoSource, uxSource, uySource, uzSource;
+			MneqStruct mneq;
+			bool extrapolateMoments = false;
+			
+			// the source is always loaded unless this is a face cell with dirichletU
+			// write dRhoSource, uxSource, uySource, uzSource. Distributions of the source are not used afterwards.
+			if ( !( adjacentFaceCount==1 && BC.dirichletU ) )
+			{
+				cellSource = sourceView( index );
+				int iSource, jSource, kSource;
+				NBRStruct NBRSource;
+				getCompressedIJKNBR( cellSource, iSource, jSource, kSource, NBRSource,
+									shifterView, iView, jView, kView,
+									jPlusView, kPlusView, jkPlusView, Info );
+
+				if ( wallMapView( cellSource ) == -3 ) // if source is a wall, save the prescribed wall velocity
+				{
+					BCStruct WallBC;
+					WallBC.wallID = wallID;
+					getLocalBC( WallBC, iSource, jSource, kSource, Info );
+					uxSource = WallBC.ux;
+					uySource = WallBC.uy;
+					uzSource = WallBC.uz;
+					dRhoSource = 0.f; // Unused for solid sources.
+				}
+				else // source is fluid
+				{
+					getPreCollisionIndex( cellIndex, fIndex, NBRSource, esotwistFlipper );
+					for ( int direction = 0; direction < 27; direction++ )
+						f[direction] = fView( fIndex[direction], cellIndex[direction] );
+					getDRhoUxUyUz( dRhoSource, uxSource, uySource, uzSource, f );
+					
+					if ( BC.dirichletRho ) // pressure outlet -> extrapolate moments
+					{
+						extrapolateMoments = true;
+						// Temporarily store full raw source moments, not just the neq part.
+						// Open boundary conditions are not well conditioned -> compensate.
+						for ( int direction = 0; direction < 27; direction++ )
+							f[direction] += DIRECTION_WEIGHTS[direction];
+
+						mneq.mneq200 = f[POO] + f[MOO]
+									 + f[PPO] + f[PMO] + f[MPO] + f[MMO] + f[POP] + f[POM] + f[MOP] + f[MOM]
+									 + f[PPP] + f[PPM] + f[PMP] + f[PMM] + f[MPP] + f[MPM] + f[MMP] + f[MMM];
+
+						mneq.mneq020 = f[OPO] + f[OMO]
+									 + f[PPO] + f[PMO] + f[MPO] + f[MMO] + f[OPP] + f[OPM] + f[OMP] + f[OMM]
+									 + f[PPP] + f[PPM] + f[PMP] + f[PMM] + f[MPP] + f[MPM] + f[MMP] + f[MMM];
+
+						mneq.mneq002 = f[OOP] + f[OOM]
+									 + f[POP] + f[POM] + f[MOP] + f[MOM] + f[OPP] + f[OPM] + f[OMP] + f[OMM]
+									 + f[PPP] + f[PPM] + f[PMP] + f[PMM] + f[MPP] + f[MPM] + f[MMP] + f[MMM];
+
+						mneq.mneq011 = f[OPP] - f[OPM] - f[OMP] + f[OMM]
+									 + f[PPP] - f[PPM] - f[PMP] + f[PMM] + f[MPP] - f[MPM] - f[MMP] + f[MMM];
+
+						mneq.mneq101 = f[POP] - f[POM] - f[MOP] + f[MOM]
+									 + f[PPP] - f[PPM] + f[PMP] - f[PMM] - f[MPP] + f[MPM] - f[MMP] + f[MMM];
+
+						mneq.mneq110 = f[PPO] - f[PMO] - f[MPO] + f[MMO]
+									 + f[PPP] + f[PPM] - f[PMP] - f[PMM] - f[MPP] - f[MPM] + f[MMP] + f[MMM];
+
+						mneq.mneq210 = f[PPO] - f[PMO] + f[MPO] - f[MMO]
+									 + f[PPP] + f[PPM] - f[PMP] - f[PMM] + f[MPP] + f[MPM] - f[MMP] - f[MMM];
+
+						mneq.mneq201 = f[POP] - f[POM] + f[MOP] - f[MOM]
+									 + f[PPP] - f[PPM] + f[PMP] - f[PMM] + f[MPP] - f[MPM] + f[MMP] - f[MMM];
+
+						mneq.mneq120 = f[PPO] + f[PMO] - f[MPO] - f[MMO]
+									 + f[PPP] + f[PPM] + f[PMP] + f[PMM] - f[MPP] - f[MPM] - f[MMP] - f[MMM];
+
+						mneq.mneq021 = f[OPP] - f[OPM] + f[OMP] - f[OMM]
+									 + f[PPP] - f[PPM] + f[PMP] - f[PMM] + f[MPP] - f[MPM] + f[MMP] - f[MMM];
+
+						mneq.mneq102 = f[POP] + f[POM] - f[MOP] - f[MOM]
+									 + f[PPP] + f[PPM] + f[PMP] + f[PMM] - f[MPP] - f[MPM] - f[MMP] - f[MMM];
+
+						mneq.mneq012 = f[OPP] + f[OPM] - f[OMP] - f[OMM]
+									 + f[PPP] + f[PPM] - f[PMP] - f[PMM] + f[MPP] + f[MPM] - f[MMP] - f[MMM];
+
+						mneq.mneq022 = f[OPP] + f[OPM] + f[OMP] + f[OMM]
+									 + f[PPP] + f[PPM] + f[PMP] + f[PMM] + f[MPP] + f[MPM] + f[MMP] + f[MMM];
+
+						mneq.mneq202 = f[POP] + f[POM] + f[MOP] + f[MOM]
+									 + f[PPP] + f[PPM] + f[PMP] + f[PMM] + f[MPP] + f[MPM] + f[MMP] + f[MMM];
+
+						mneq.mneq220 = f[PPO] + f[PMO] + f[MPO] + f[MMO]
+									 + f[PPP] + f[PPM] + f[PMP] + f[PMM] + f[MPP] + f[MPM] + f[MMP] + f[MMM];
+					}
+				}
+			}
+
+			// read known f only, calculate dRhoZ along the way
 			getPreCollisionIndex( cellIndex, fIndex, NBR, esotwistFlipper );
 			float dRhoZ = 0.f;
 			for ( int direction = 0; direction < 27; direction++ )
@@ -251,10 +351,6 @@ void updateSingleGrid( GridStruct &Grid )
 			const float dRhoRef = dRhoRefView( index );
 			const float uNormalRef = uNormalRefView( index );
 			
-			// get BC
-			BCStruct BC;
-			getOpenBC( BC, iCell, jCell, kCell, Info );
-			
 			// if it is an edge or corner cell, disable non reflectivity and switch to strict dirichlet,
 			// because non reflectivity is only defined for face cells
 			if ( TNL::abs( outerNormalX ) + TNL::abs( outerNormalY ) + TNL::abs( outerNormalZ ) != 1 )
@@ -263,7 +359,7 @@ void updateSingleGrid( GridStruct &Grid )
 			}
 			
 			// adjust rho, ux, uy, uz to avoid reflection if nonReflective is enabled
-			// either way, also restore the missing quantities
+			// either way, also find the missing quantities
 			if ( BC.dirichletRho )
 			{
 				if ( BC.nonReflective )
@@ -278,7 +374,37 @@ void updateSingleGrid( GridStruct &Grid )
 					const float uNormal = numerator / denominator;
 					BC.dRho = ( dRhoZ - uNormal ) / ( 1.f + uNormal );
 				}
-				restoreUxUyUz( outerNormalX, outerNormalY, outerNormalZ, BC, f );
+				// this is a pressure outlet -> we need to find ux, uy, uz
+				// if this is not a face cell, use all three velocities from the source
+				if ( adjacentFaceCount > 1 ) { BC.ux = uxSource; BC.uy = uySource; BC.uz = uzSource; }
+				else
+				{
+					// this is a pressure outlet face cell 
+					// restore normal velocity from consistency condition
+					// copy tangential velocities from the interior source = homogenous Neumann
+					const float uNormal = ( dRhoZ - BC.dRho ) / ( BC.dRho + 1.f );
+					if ( outerNormalX != 0 ) // x is normal
+					{
+						if ( outerNormalX > 0 ) BC.ux = uNormal;
+						else BC.ux = - uNormal;
+						BC.uy = uySource;
+						BC.uz = uzSource;
+					}
+					else if ( outerNormalY != 0 ) // y is normal
+					{
+						if ( outerNormalY > 0 ) BC.uy = uNormal;
+						else BC.uy = - uNormal;
+						BC.ux = uxSource;
+						BC.uz = uzSource;
+					}
+					else // z is normal
+					{
+						if ( outerNormalZ > 0 ) BC.uz = uNormal;
+						else BC.uz = - uNormal;
+						BC.ux = uxSource;
+						BC.uy = uySource;
+					}
+				}
 			}
 			else if ( BC.dirichletU )
 			{
@@ -298,17 +424,57 @@ void updateSingleGrid( GridStruct &Grid )
 					const float rootContent = ( 1.f + cs - uNormalTarget ) * ( 1.f + cs - uNormalTarget ) + 4.f * ( uNormalTarget + cs * rhoTerm );
 					const float denominator = 1.f + cs - uNormalTarget + std::sqrt( rootContent );
 					const float uNormal = numerator / denominator;
-					if ( outerNormalX > 0 ) BC.ux =   uNormal;
-					if ( outerNormalX < 0 ) BC.ux = - uNormal;
-					if ( outerNormalY > 0 ) BC.uy =   uNormal;
-					if ( outerNormalY < 0 ) BC.uy = - uNormal;
-					if ( outerNormalZ > 0 ) BC.uz =   uNormal;
-					if ( outerNormalZ < 0 ) BC.uz = - uNormal;
+					if 		( outerNormalX > 0 ) BC.ux =   uNormal;
+					else if ( outerNormalX < 0 ) BC.ux = - uNormal;
+					else if ( outerNormalY > 0 ) BC.uy =   uNormal;
+					else if ( outerNormalY < 0 ) BC.uy = - uNormal;
+					else if ( outerNormalZ > 0 ) BC.uz =   uNormal;
+					else if ( outerNormalZ < 0 ) BC.uz = - uNormal;
 				}
-				restoreRho( outerNormalX, outerNormalY, outerNormalZ, BC, f );
+				// this is a velocity inlet -> we need to find rho
+				// if this is not a face cell, use rho from the source
+				if ( adjacentFaceCount > 1 ) { BC.dRho = dRhoSource; }
+				else
+				{
+					// this is a velocity inlet face cell 
+					// find rho from consistency condition
+					float uNormal;
+					if 		( outerNormalX > 0 ) uNormal =   BC.ux;
+					else if ( outerNormalX < 0 ) uNormal = - BC.ux;
+					else if ( outerNormalY > 0 ) uNormal =   BC.uy;
+					else if ( outerNormalY < 0 ) uNormal = - BC.uy;
+					else if ( outerNormalZ > 0 ) uNormal =   BC.uz;
+					else 						 uNormal = - BC.uz; 
+					BC.dRho = ( dRhoZ - uNormal ) / ( 1.f + uNormal );
+				}
+			}
+			
+			// Rescale the extrapolated moments and subtract the equilibrium part
+			if ( extrapolateMoments )
+			{
+				const float BCrho = BC.dRho + 1.f;
+				const float densityScale = BCrho / ( dRhoSource + 1.f );
+				mneq.mneq200 = densityScale * mneq.mneq200 - ( (1.f/3.f) * BCrho + BCrho * BC.ux * BC.ux );
+				mneq.mneq020 = densityScale * mneq.mneq020 - ( (1.f/3.f) * BCrho + BCrho * BC.uy * BC.uy );
+				mneq.mneq002 = densityScale * mneq.mneq002 - ( (1.f/3.f) * BCrho + BCrho * BC.uz * BC.uz );
+				mneq.mneq011 = densityScale * mneq.mneq011 - BCrho * BC.uy * BC.uz;
+				mneq.mneq101 = densityScale * mneq.mneq101 - BCrho * BC.ux * BC.uz;
+				mneq.mneq110 = densityScale * mneq.mneq110 - BCrho * BC.ux * BC.uy;
+				mneq.mneq210 = densityScale * mneq.mneq210 - ( (1.f/3.f) * BCrho * BC.uy + BCrho * BC.ux * BC.ux * BC.uy );
+				mneq.mneq201 = densityScale * mneq.mneq201 - ( (1.f/3.f) * BCrho * BC.uz + BCrho * BC.ux * BC.ux * BC.uz );
+				mneq.mneq120 = densityScale * mneq.mneq120 - ( (1.f/3.f) * BCrho * BC.ux + BCrho * BC.ux * BC.uy * BC.uy );
+				mneq.mneq021 = densityScale * mneq.mneq021 - ( (1.f/3.f) * BCrho * BC.uz + BCrho * BC.uy * BC.uy * BC.uz );
+				mneq.mneq102 = densityScale * mneq.mneq102 - ( (1.f/3.f) * BCrho * BC.ux + BCrho * BC.ux * BC.uz * BC.uz );
+				mneq.mneq012 = densityScale * mneq.mneq012 - ( (1.f/3.f) * BCrho * BC.uy + BCrho * BC.uy * BC.uz * BC.uz );
+				mneq.mneq022 = densityScale * mneq.mneq022 
+					- ( (1.f/9.f) * BCrho + (1.f/3.f) * BCrho * BC.uy * BC.uy + (1.f/3.f) * BCrho * BC.uz * BC.uz + BCrho * BC.uy * BC.uy * BC.uz * BC.uz );
+				mneq.mneq202 = densityScale * mneq.mneq202 
+					- ( (1.f/9.f) * BCrho + (1.f/3.f) * BCrho * BC.ux * BC.ux + (1.f/3.f) * BCrho * BC.uz * BC.uz + BCrho * BC.ux * BC.ux * BC.uz * BC.uz );
+				mneq.mneq220 = densityScale * mneq.mneq220
+					- ( (1.f/9.f) * BCrho + (1.f/3.f) * BCrho * BC.ux * BC.ux + (1.f/3.f) * BCrho * BC.uy * BC.uy + BCrho * BC.ux * BC.ux * BC.uy * BC.uy );
 			}
 			// now rho, ux, uy, uz is set as needed so go on calculate unknown f by using MBBC
-			applyMBBC( outerNormalX, outerNormalY, outerNormalZ, BC, f );
+			applyMBBC( outerNormalX, outerNormalY, outerNormalZ, BC, mneq, f );
 						
 			// write unknown f only
 			for ( int direction = 0; direction < 27; direction++ )

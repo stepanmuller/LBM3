@@ -5,7 +5,7 @@ constexpr float RES_GLOBAL = 0.2f; // mm
 
 constexpr float uzInlet = 0.01f; // mean lattice velocity; centreline velocity is twice this
 constexpr int ITERATION_COUNT = 20000;
-constexpr int PLOTTER_PERIOD = 20000;
+constexpr int PLOTTER_PERIOD = 5000;
 
 constexpr int WALL_REFINEMENT_COUNT = 0;
 constexpr int TRACKER_PERIOD = 1;

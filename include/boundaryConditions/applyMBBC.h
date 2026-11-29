@@ -1,6 +1,7 @@
 __host__ __device__ void applyMBBC(
 	const int &outerNormalX, const int &outerNormalY, const int &outerNormalZ,
 	BCStruct &BC,
+	MneqStruct &mneq,
 	float (&f)[27]
 )
 {
@@ -22,16 +23,16 @@ __host__ __device__ void applyMBBC(
 		const float smf6 = - f[13] + f[14] + f[17] - f[18] + f[20] - f[22] - f[23] + f[26];
 		const float smf7 = + f[13] - f[14] + f[17] - f[18] - f[20] + f[22] - f[23] + f[26];
 		const float smf8 = + f[13] + f[14] + f[17] + f[18] + f[20] + f[22] + f[23] + f[26];
-		// Calculate equilibrium moments
+		// Calculate equilibrium moments and add mneq correction
 		const float m0 = rho;
 		const float m1 = rho * uy;
 		const float m2 = rho * uz;
-		const float m3 = (1.f/3.f) * rho + rho * uy * uy;
-		const float m4 = (1.f/3.f) * rho + rho * uz * uz;
-		const float m5 = rho * uy * uz;
-		const float m6 = (1.f/3.f) * rho * uz + rho * uy * uy * uz;
-		const float m7 = (1.f/3.f) * rho * uy + rho * uy * uz * uz;
-		const float m8 = (1.f/9.f) * rho + (1.f/3.f) * rho * uy * uy + (1.f/3.f) * rho * uz * uz + rho * uy * uy * uz * uz;
+		const float m3 = (1.f/3.f) * rho + rho * uy * uy + mneq.mneq020;
+		const float m4 = (1.f/3.f) * rho + rho * uz * uz + mneq.mneq002;
+		const float m5 = rho * uy * uz + mneq.mneq011;
+		const float m6 = (1.f/3.f) * rho * uz + rho * uy * uy * uz + mneq.mneq021;
+		const float m7 = (1.f/3.f) * rho * uy + rho * uy * uz * uz + mneq.mneq012;
+		const float m8 = (1.f/9.f) * rho + (1.f/3.f) * rho * uy * uy + (1.f/3.f) * rho * uz * uz + rho * uy * uy * uz * uz + mneq.mneq022;
 		// Subtract Sm - S Mfk fk
 		const float s0 = m0 - smf0;
 		const float s1 = m1 - smf1;
@@ -65,16 +66,16 @@ __host__ __device__ void applyMBBC(
 		const float smf6 = - f[7] + f[8] + f[9] - f[10] - f[19] - f[22] + f[24] + f[26];
 		const float smf7 = + f[7] - f[8] + f[9] - f[10] - f[19] + f[22] - f[24] + f[26];
 		const float smf8 = + f[7] + f[8] + f[9] + f[10] + f[19] + f[22] + f[24] + f[26];
-		// Calculate equilibrium moments
+		// Calculate equilibrium moments and add mneq correction
 		const float m0 = rho;
 		const float m1 = rho * ux;
 		const float m2 = rho * uz;
-		const float m3 = (1.f/3.f) * rho + rho * ux * ux;
-		const float m4 = (1.f/3.f) * rho + rho * uz * uz;
-		const float m5 = rho * ux * uz;
-		const float m6 = (1.f/3.f) * rho * uz + rho * ux * ux * uz;
-		const float m7 = (1.f/3.f) * rho * ux + rho * ux * uz * uz;
-		const float m8 = (1.f/9.f) * rho + (1.f/3.f) * rho * ux * ux + (1.f/3.f) * rho * uz * uz + rho * ux * ux * uz * uz;
+		const float m3 = (1.f/3.f) * rho + rho * ux * ux + mneq.mneq200;
+		const float m4 = (1.f/3.f) * rho + rho * uz * uz + mneq.mneq002;
+		const float m5 = rho * ux * uz + mneq.mneq101;
+		const float m6 = (1.f/3.f) * rho * uz + rho * ux * ux * uz + mneq.mneq201;
+		const float m7 = (1.f/3.f) * rho * ux + rho * ux * uz * uz + mneq.mneq102;
+		const float m8 = (1.f/9.f) * rho + (1.f/3.f) * rho * ux * ux + (1.f/3.f) * rho * uz * uz + rho * ux * ux * uz * uz + mneq.mneq202;
 		// Subtract Sm - S Mfk fk
 		const float s0 = m0 - smf0;
 		const float s1 = m1 - smf1;
@@ -108,16 +109,16 @@ __host__ __device__ void applyMBBC(
 		const float smf6 = - f[11] + f[12] + f[15] - f[16] - f[20] - f[21] + f[24] + f[26];
 		const float smf7 = - f[11] + f[12] - f[15] + f[16] + f[20] - f[21] - f[24] + f[26];
 		const float smf8 = + f[11] + f[12] + f[15] + f[16] + f[20] + f[21] + f[24] + f[26];
-		// Calculate equilibrium moments
+		// Calculate equilibrium moments and add mneq correction
 		const float m0 = rho;
 		const float m1 = rho * ux;
 		const float m2 = rho * uy;
-		const float m3 = (1.f/3.f) * rho + rho * ux * ux;
-		const float m4 = (1.f/3.f) * rho + rho * uy * uy;
-		const float m5 = rho * ux * uy;
-		const float m6 = (1.f/3.f) * rho * uy + rho * ux * ux * uy;
-		const float m7 = (1.f/3.f) * rho * ux + rho * ux * uy * uy;
-		const float m8 = (1.f/9.f) * rho + (1.f/3.f) * rho * ux * ux + (1.f/3.f) * rho * uy * uy + rho * ux * ux * uy * uy;
+		const float m3 = (1.f/3.f) * rho + rho * ux * ux + mneq.mneq200;
+		const float m4 = (1.f/3.f) * rho + rho * uy * uy + mneq.mneq020;
+		const float m5 = rho * ux * uy + mneq.mneq110;
+		const float m6 = (1.f/3.f) * rho * uy + rho * ux * ux * uy + mneq.mneq210;
+		const float m7 = (1.f/3.f) * rho * ux + rho * ux * uy * uy + mneq.mneq120;
+		const float m8 = (1.f/9.f) * rho + (1.f/3.f) * rho * ux * ux + (1.f/3.f) * rho * uy * uy + rho * ux * ux * uy * uy + mneq.mneq220;
 		// Subtract Sm - S Mfk fk
 		const float s0 = m0 - smf0;
 		const float s1 = m1 - smf1;
@@ -151,16 +152,16 @@ __host__ __device__ void applyMBBC(
 		const float smf6 = - f[13] + f[14] + f[17] - f[18] - f[19] + f[21] + f[24] - f[25];
 		const float smf7 = + f[13] - f[14] + f[17] - f[18] + f[19] - f[21] + f[24] - f[25];
 		const float smf8 = + f[13] + f[14] + f[17] + f[18] + f[19] + f[21] + f[24] + f[25];
-		// Calculate equilibrium moments
+		// Calculate equilibrium moments and add mneq correction
 		const float m0 = rho;
 		const float m1 = rho * uy;
 		const float m2 = rho * uz;
-		const float m3 = (1.f/3.f) * rho + rho * uy * uy;
-		const float m4 = (1.f/3.f) * rho + rho * uz * uz;
-		const float m5 = rho * uy * uz;
-		const float m6 = (1.f/3.f) * rho * uz + rho * uy * uy * uz;
-		const float m7 = (1.f/3.f) * rho * uy + rho * uy * uz * uz;
-		const float m8 = (1.f/9.f) * rho + (1.f/3.f) * rho * uy * uy + (1.f/3.f) * rho * uz * uz + rho * uy * uy * uz * uz;
+		const float m3 = (1.f/3.f) * rho + rho * uy * uy + mneq.mneq020;
+		const float m4 = (1.f/3.f) * rho + rho * uz * uz + mneq.mneq002;
+		const float m5 = rho * uy * uz + mneq.mneq011;
+		const float m6 = (1.f/3.f) * rho * uz + rho * uy * uy * uz + mneq.mneq021;
+		const float m7 = (1.f/3.f) * rho * uy + rho * uy * uz * uz + mneq.mneq012;
+		const float m8 = (1.f/9.f) * rho + (1.f/3.f) * rho * uy * uy + (1.f/3.f) * rho * uz * uz + rho * uy * uy * uz * uz + mneq.mneq022;
 		// Subtract Sm - S Mfk fk
 		const float s0 = m0 - smf0;
 		const float s1 = m1 - smf1;
@@ -194,16 +195,16 @@ __host__ __device__ void applyMBBC(
 		const float smf6 = - f[7] + f[8] + f[9] - f[10] + f[20] + f[21] - f[23] - f[25];
 		const float smf7 = + f[7] - f[8] + f[9] - f[10] + f[20] - f[21] + f[23] - f[25];
 		const float smf8 = + f[7] + f[8] + f[9] + f[10] + f[20] + f[21] + f[23] + f[25];
-		// Calculate equilibrium moments
+		// Calculate equilibrium moments and add mneq correction
 		const float m0 = rho;
 		const float m1 = rho * ux;
 		const float m2 = rho * uz;
-		const float m3 = (1.f/3.f) * rho + rho * ux * ux;
-		const float m4 = (1.f/3.f) * rho + rho * uz * uz;
-		const float m5 = rho * ux * uz;
-		const float m6 = (1.f/3.f) * rho * uz + rho * ux * ux * uz;
-		const float m7 = (1.f/3.f) * rho * ux + rho * ux * uz * uz;
-		const float m8 = (1.f/9.f) * rho + (1.f/3.f) * rho * ux * ux + (1.f/3.f) * rho * uz * uz + rho * ux * ux * uz * uz;
+		const float m3 = (1.f/3.f) * rho + rho * ux * ux + mneq.mneq200;
+		const float m4 = (1.f/3.f) * rho + rho * uz * uz + mneq.mneq002;
+		const float m5 = rho * ux * uz + mneq.mneq101;
+		const float m6 = (1.f/3.f) * rho * uz + rho * ux * ux * uz + mneq.mneq201;
+		const float m7 = (1.f/3.f) * rho * ux + rho * ux * uz * uz + mneq.mneq102;
+		const float m8 = (1.f/9.f) * rho + (1.f/3.f) * rho * ux * ux + (1.f/3.f) * rho * uz * uz + rho * ux * ux * uz * uz + mneq.mneq202;
 		// Subtract Sm - S Mfk fk
 		const float s0 = m0 - smf0;
 		const float s1 = m1 - smf1;
@@ -237,16 +238,16 @@ __host__ __device__ void applyMBBC(
 		const float smf6 = - f[11] + f[12] + f[15] - f[16] + f[19] + f[22] - f[23] - f[25];
 		const float smf7 = - f[11] + f[12] - f[15] + f[16] - f[19] + f[22] + f[23] - f[25];
 		const float smf8 = + f[11] + f[12] + f[15] + f[16] + f[19] + f[22] + f[23] + f[25];
-		// Calculate equilibrium moments
+		// Calculate equilibrium moments and add mneq correction
 		const float m0 = rho;
 		const float m1 = rho * ux;
 		const float m2 = rho * uy;
-		const float m3 = (1.f/3.f) * rho + rho * ux * ux;
-		const float m4 = (1.f/3.f) * rho + rho * uy * uy;
-		const float m5 = rho * ux * uy;
-		const float m6 = (1.f/3.f) * rho * uy + rho * ux * ux * uy;
-		const float m7 = (1.f/3.f) * rho * ux + rho * ux * uy * uy;
-		const float m8 = (1.f/9.f) * rho + (1.f/3.f) * rho * ux * ux + (1.f/3.f) * rho * uy * uy + rho * ux * ux * uy * uy;
+		const float m3 = (1.f/3.f) * rho + rho * ux * ux + mneq.mneq200;
+		const float m4 = (1.f/3.f) * rho + rho * uy * uy + mneq.mneq020;
+		const float m5 = rho * ux * uy + mneq.mneq110;
+		const float m6 = (1.f/3.f) * rho * uy + rho * ux * ux * uy + mneq.mneq210;
+		const float m7 = (1.f/3.f) * rho * ux + rho * ux * uy * uy + mneq.mneq120;
+		const float m8 = (1.f/9.f) * rho + (1.f/3.f) * rho * ux * ux + (1.f/3.f) * rho * uy * uy + rho * ux * ux * uy * uy + mneq.mneq220;
 		// Subtract Sm - S Mfk fk
 		const float s0 = m0 - smf0;
 		const float s1 = m1 - smf1;
@@ -286,22 +287,22 @@ __host__ __device__ void applyMBBC(
 		const float smf12 = - f[8] + f[9] - f[24] + f[26];
 		const float smf13 = + f[8] + f[9] + f[24] + f[26];
 		const float smf14 = + f[12] + f[15] + f[24] + f[26];
-		// Calculate equilibrium moments
+		// Calculate equilibrium moments and add mneq correction
 		const float m0 = rho;
 		const float m1 = rho * ux;
 		const float m2 = rho * uy;
 		const float m3 = rho * uz;
-		const float m4 = (1.f/3.f) * rho + rho * ux * ux;
-		const float m5 = (1.f/3.f) * rho + rho * uy * uy;
-		const float m6 = (1.f/3.f) * rho + rho * uz * uz;
-		const float m7 = rho * ux * uz;
-		const float m8 = rho * ux * uy;
-		const float m9 = (1.f/3.f) * rho * uy + rho * ux * ux * uy;
-		const float m10 = (1.f/3.f) * rho * uz + rho * ux * ux * uz;
-		const float m11 = (1.f/3.f) * rho * ux + rho * ux * uy * uy;
-		const float m12 = (1.f/3.f) * rho * ux + rho * ux * uz * uz;
-		const float m13 = (1.f/9.f) * rho + (1.f/3.f) * rho * ux * ux + (1.f/3.f) * rho * uz * uz + rho * ux * ux * uz * uz;
-		const float m14 = (1.f/9.f) * rho + (1.f/3.f) * rho * ux * ux + (1.f/3.f) * rho * uy * uy + rho * ux * ux * uy * uy;
+		const float m4 = (1.f/3.f) * rho + rho * ux * ux + mneq.mneq200;
+		const float m5 = (1.f/3.f) * rho + rho * uy * uy + mneq.mneq020;
+		const float m6 = (1.f/3.f) * rho + rho * uz * uz + mneq.mneq002;
+		const float m7 = rho * ux * uz + mneq.mneq101;
+		const float m8 = rho * ux * uy + mneq.mneq110;
+		const float m9 = (1.f/3.f) * rho * uy + rho * ux * ux * uy + mneq.mneq210;
+		const float m10 = (1.f/3.f) * rho * uz + rho * ux * ux * uz + mneq.mneq201;
+		const float m11 = (1.f/3.f) * rho * ux + rho * ux * uy * uy + mneq.mneq120;
+		const float m12 = (1.f/3.f) * rho * ux + rho * ux * uz * uz + mneq.mneq102;
+		const float m13 = (1.f/9.f) * rho + (1.f/3.f) * rho * ux * ux + (1.f/3.f) * rho * uz * uz + rho * ux * ux * uz * uz + mneq.mneq202;
+		const float m14 = (1.f/9.f) * rho + (1.f/3.f) * rho * ux * ux + (1.f/3.f) * rho * uy * uy + rho * ux * ux * uy * uy + mneq.mneq220;
 		// Subtract Sm - S Mfk fk
 		const float s0 = m0 - smf0;
 		const float s1 = m1 - smf1;
@@ -353,22 +354,22 @@ __host__ __device__ void applyMBBC(
 		const float smf12 = - f[14] + f[17] - f[20] + f[26];
 		const float smf13 = + f[14] + f[17] + f[20] + f[26];
 		const float smf14 = + f[12] + f[16] + f[20] + f[26];
-		// Calculate equilibrium moments
+		// Calculate equilibrium moments and add mneq correction
 		const float m0 = rho;
 		const float m1 = rho * ux;
 		const float m2 = rho * uy;
 		const float m3 = rho * uz;
-		const float m4 = (1.f/3.f) * rho + rho * ux * ux;
-		const float m5 = (1.f/3.f) * rho + rho * uy * uy;
-		const float m6 = (1.f/3.f) * rho + rho * uz * uz;
-		const float m7 = rho * uy * uz;
-		const float m8 = rho * ux * uy;
-		const float m9 = (1.f/3.f) * rho * uy + rho * ux * ux * uy;
-		const float m10 = (1.f/3.f) * rho * ux + rho * ux * uy * uy;
-		const float m11 = (1.f/3.f) * rho * uz + rho * uy * uy * uz;
-		const float m12 = (1.f/3.f) * rho * uy + rho * uy * uz * uz;
-		const float m13 = (1.f/9.f) * rho + (1.f/3.f) * rho * uy * uy + (1.f/3.f) * rho * uz * uz + rho * uy * uy * uz * uz;
-		const float m14 = (1.f/9.f) * rho + (1.f/3.f) * rho * ux * ux + (1.f/3.f) * rho * uy * uy + rho * ux * ux * uy * uy;
+		const float m4 = (1.f/3.f) * rho + rho * ux * ux + mneq.mneq200;
+		const float m5 = (1.f/3.f) * rho + rho * uy * uy + mneq.mneq020;
+		const float m6 = (1.f/3.f) * rho + rho * uz * uz + mneq.mneq002;
+		const float m7 = rho * uy * uz + mneq.mneq011;
+		const float m8 = rho * ux * uy + mneq.mneq110;
+		const float m9 = (1.f/3.f) * rho * uy + rho * ux * ux * uy + mneq.mneq210;
+		const float m10 = (1.f/3.f) * rho * ux + rho * ux * uy * uy + mneq.mneq120;
+		const float m11 = (1.f/3.f) * rho * uz + rho * uy * uy * uz + mneq.mneq021;
+		const float m12 = (1.f/3.f) * rho * uy + rho * uy * uz * uz + mneq.mneq012;
+		const float m13 = (1.f/9.f) * rho + (1.f/3.f) * rho * uy * uy + (1.f/3.f) * rho * uz * uz + rho * uy * uy * uz * uz + mneq.mneq022;
+		const float m14 = (1.f/9.f) * rho + (1.f/3.f) * rho * ux * ux + (1.f/3.f) * rho * uy * uy + rho * ux * ux * uy * uy + mneq.mneq220;
 		// Subtract Sm - S Mfk fk
 		const float s0 = m0 - smf0;
 		const float s1 = m1 - smf1;
@@ -420,22 +421,22 @@ __host__ __device__ void applyMBBC(
 		const float smf12 = + f[13] + f[17] + f[22] + f[26];
 		const float smf13 = + f[13] + f[17] + f[22] + f[26];
 		const float smf14 = + f[7] + f[9] + f[22] + f[26];
-		// Calculate equilibrium moments
+		// Calculate equilibrium moments and add mneq correction
 		const float m0 = rho;
 		const float m1 = rho * ux;
 		const float m2 = rho * uy;
 		const float m3 = rho * uz;
-		const float m4 = (1.f/3.f) * rho + rho * ux * ux;
-		const float m5 = (1.f/3.f) * rho + rho * uy * uy;
-		const float m6 = (1.f/3.f) * rho + rho * uz * uz;
-		const float m7 = rho * uy * uz;
-		const float m8 = rho * ux * uz;
-		const float m9 = (1.f/3.f) * rho * uz + rho * ux * ux * uz;
-		const float m10 = (1.f/3.f) * rho * uz + rho * uy * uy * uz;
-		const float m11 = (1.f/3.f) * rho * ux + rho * ux * uz * uz;
-		const float m12 = (1.f/3.f) * rho * uy + rho * uy * uz * uz;
-		const float m13 = (1.f/9.f) * rho + (1.f/3.f) * rho * uy * uy + (1.f/3.f) * rho * uz * uz + rho * uy * uy * uz * uz;
-		const float m14 = (1.f/9.f) * rho + (1.f/3.f) * rho * ux * ux + (1.f/3.f) * rho * uz * uz + rho * ux * ux * uz * uz;
+		const float m4 = (1.f/3.f) * rho + rho * ux * ux + mneq.mneq200;
+		const float m5 = (1.f/3.f) * rho + rho * uy * uy + mneq.mneq020;
+		const float m6 = (1.f/3.f) * rho + rho * uz * uz + mneq.mneq002;
+		const float m7 = rho * uy * uz + mneq.mneq011;
+		const float m8 = rho * ux * uz + mneq.mneq101;
+		const float m9 = (1.f/3.f) * rho * uz + rho * ux * ux * uz + mneq.mneq201;
+		const float m10 = (1.f/3.f) * rho * uz + rho * uy * uy * uz + mneq.mneq021;
+		const float m11 = (1.f/3.f) * rho * ux + rho * ux * uz * uz + mneq.mneq102;
+		const float m12 = (1.f/3.f) * rho * uy + rho * uy * uz * uz + mneq.mneq012;
+		const float m13 = (1.f/9.f) * rho + (1.f/3.f) * rho * uy * uy + (1.f/3.f) * rho * uz * uz + rho * uy * uy * uz * uz + mneq.mneq022;
+		const float m14 = (1.f/9.f) * rho + (1.f/3.f) * rho * ux * ux + (1.f/3.f) * rho * uz * uz + rho * ux * ux * uz * uz + mneq.mneq202;
 		// Subtract Sm - S Mfk fk
 		const float s0 = m0 - smf0;
 		const float s1 = m1 - smf1;
@@ -487,22 +488,22 @@ __host__ __device__ void applyMBBC(
 		const float smf12 = + f[7] - f[10] + f[23] - f[25];
 		const float smf13 = + f[7] + f[10] + f[23] + f[25];
 		const float smf14 = + f[11] + f[16] + f[23] + f[25];
-		// Calculate equilibrium moments
+		// Calculate equilibrium moments and add mneq correction
 		const float m0 = rho;
 		const float m1 = rho * ux;
 		const float m2 = rho * uy;
 		const float m3 = rho * uz;
-		const float m4 = (1.f/3.f) * rho + rho * ux * ux;
-		const float m5 = (1.f/3.f) * rho + rho * uy * uy;
-		const float m6 = (1.f/3.f) * rho + rho * uz * uz;
-		const float m7 = rho * ux * uz;
-		const float m8 = rho * ux * uy;
-		const float m9 = (1.f/3.f) * rho * uy + rho * ux * ux * uy;
-		const float m10 = (1.f/3.f) * rho * uz + rho * ux * ux * uz;
-		const float m11 = (1.f/3.f) * rho * ux + rho * ux * uy * uy;
-		const float m12 = (1.f/3.f) * rho * ux + rho * ux * uz * uz;
-		const float m13 = (1.f/9.f) * rho + (1.f/3.f) * rho * ux * ux + (1.f/3.f) * rho * uz * uz + rho * ux * ux * uz * uz;
-		const float m14 = (1.f/9.f) * rho + (1.f/3.f) * rho * ux * ux + (1.f/3.f) * rho * uy * uy + rho * ux * ux * uy * uy;
+		const float m4 = (1.f/3.f) * rho + rho * ux * ux + mneq.mneq200;
+		const float m5 = (1.f/3.f) * rho + rho * uy * uy + mneq.mneq020;
+		const float m6 = (1.f/3.f) * rho + rho * uz * uz + mneq.mneq002;
+		const float m7 = rho * ux * uz + mneq.mneq101;
+		const float m8 = rho * ux * uy + mneq.mneq110;
+		const float m9 = (1.f/3.f) * rho * uy + rho * ux * ux * uy + mneq.mneq210;
+		const float m10 = (1.f/3.f) * rho * uz + rho * ux * ux * uz + mneq.mneq201;
+		const float m11 = (1.f/3.f) * rho * ux + rho * ux * uy * uy + mneq.mneq120;
+		const float m12 = (1.f/3.f) * rho * ux + rho * ux * uz * uz + mneq.mneq102;
+		const float m13 = (1.f/9.f) * rho + (1.f/3.f) * rho * ux * ux + (1.f/3.f) * rho * uz * uz + rho * ux * ux * uz * uz + mneq.mneq202;
+		const float m14 = (1.f/9.f) * rho + (1.f/3.f) * rho * ux * ux + (1.f/3.f) * rho * uy * uy + rho * ux * ux * uy * uy + mneq.mneq220;
 		// Subtract Sm - S Mfk fk
 		const float s0 = m0 - smf0;
 		const float s1 = m1 - smf1;
@@ -554,22 +555,22 @@ __host__ __device__ void applyMBBC(
 		const float smf12 = + f[13] - f[18] + f[19] - f[25];
 		const float smf13 = + f[13] + f[18] + f[19] + f[25];
 		const float smf14 = + f[11] + f[15] + f[19] + f[25];
-		// Calculate equilibrium moments
+		// Calculate equilibrium moments and add mneq correction
 		const float m0 = rho;
 		const float m1 = rho * ux;
 		const float m2 = rho * uy;
 		const float m3 = rho * uz;
-		const float m4 = (1.f/3.f) * rho + rho * ux * ux;
-		const float m5 = (1.f/3.f) * rho + rho * uy * uy;
-		const float m6 = (1.f/3.f) * rho + rho * uz * uz;
-		const float m7 = rho * uy * uz;
-		const float m8 = rho * ux * uy;
-		const float m9 = (1.f/3.f) * rho * uy + rho * ux * ux * uy;
-		const float m10 = (1.f/3.f) * rho * ux + rho * ux * uy * uy;
-		const float m11 = (1.f/3.f) * rho * uz + rho * uy * uy * uz;
-		const float m12 = (1.f/3.f) * rho * uy + rho * uy * uz * uz;
-		const float m13 = (1.f/9.f) * rho + (1.f/3.f) * rho * uy * uy + (1.f/3.f) * rho * uz * uz + rho * uy * uy * uz * uz;
-		const float m14 = (1.f/9.f) * rho + (1.f/3.f) * rho * ux * ux + (1.f/3.f) * rho * uy * uy + rho * ux * ux * uy * uy;
+		const float m4 = (1.f/3.f) * rho + rho * ux * ux + mneq.mneq200;
+		const float m5 = (1.f/3.f) * rho + rho * uy * uy + mneq.mneq020;
+		const float m6 = (1.f/3.f) * rho + rho * uz * uz + mneq.mneq002;
+		const float m7 = rho * uy * uz + mneq.mneq011;
+		const float m8 = rho * ux * uy + mneq.mneq110;
+		const float m9 = (1.f/3.f) * rho * uy + rho * ux * ux * uy + mneq.mneq210;
+		const float m10 = (1.f/3.f) * rho * ux + rho * ux * uy * uy + mneq.mneq120;
+		const float m11 = (1.f/3.f) * rho * uz + rho * uy * uy * uz + mneq.mneq021;
+		const float m12 = (1.f/3.f) * rho * uy + rho * uy * uz * uz + mneq.mneq012;
+		const float m13 = (1.f/9.f) * rho + (1.f/3.f) * rho * uy * uy + (1.f/3.f) * rho * uz * uz + rho * uy * uy * uz * uz + mneq.mneq022;
+		const float m14 = (1.f/9.f) * rho + (1.f/3.f) * rho * ux * ux + (1.f/3.f) * rho * uy * uy + rho * ux * ux * uy * uy + mneq.mneq220;
 		// Subtract Sm - S Mfk fk
 		const float s0 = m0 - smf0;
 		const float s1 = m1 - smf1;
@@ -621,22 +622,22 @@ __host__ __device__ void applyMBBC(
 		const float smf12 = - f[14] - f[18] - f[21] - f[25];
 		const float smf13 = + f[14] + f[18] + f[21] + f[25];
 		const float smf14 = + f[8] + f[10] + f[21] + f[25];
-		// Calculate equilibrium moments
+		// Calculate equilibrium moments and add mneq correction
 		const float m0 = rho;
 		const float m1 = rho * ux;
 		const float m2 = rho * uy;
 		const float m3 = rho * uz;
-		const float m4 = (1.f/3.f) * rho + rho * ux * ux;
-		const float m5 = (1.f/3.f) * rho + rho * uy * uy;
-		const float m6 = (1.f/3.f) * rho + rho * uz * uz;
-		const float m7 = rho * uy * uz;
-		const float m8 = rho * ux * uz;
-		const float m9 = (1.f/3.f) * rho * uz + rho * ux * ux * uz;
-		const float m10 = (1.f/3.f) * rho * uz + rho * uy * uy * uz;
-		const float m11 = (1.f/3.f) * rho * ux + rho * ux * uz * uz;
-		const float m12 = (1.f/3.f) * rho * uy + rho * uy * uz * uz;
-		const float m13 = (1.f/9.f) * rho + (1.f/3.f) * rho * uy * uy + (1.f/3.f) * rho * uz * uz + rho * uy * uy * uz * uz;
-		const float m14 = (1.f/9.f) * rho + (1.f/3.f) * rho * ux * ux + (1.f/3.f) * rho * uz * uz + rho * ux * ux * uz * uz;
+		const float m4 = (1.f/3.f) * rho + rho * ux * ux + mneq.mneq200;
+		const float m5 = (1.f/3.f) * rho + rho * uy * uy + mneq.mneq020;
+		const float m6 = (1.f/3.f) * rho + rho * uz * uz + mneq.mneq002;
+		const float m7 = rho * uy * uz + mneq.mneq011;
+		const float m8 = rho * ux * uz + mneq.mneq101;
+		const float m9 = (1.f/3.f) * rho * uz + rho * ux * ux * uz + mneq.mneq201;
+		const float m10 = (1.f/3.f) * rho * uz + rho * uy * uy * uz + mneq.mneq021;
+		const float m11 = (1.f/3.f) * rho * ux + rho * ux * uz * uz + mneq.mneq102;
+		const float m12 = (1.f/3.f) * rho * uy + rho * uy * uz * uz + mneq.mneq012;
+		const float m13 = (1.f/9.f) * rho + (1.f/3.f) * rho * uy * uy + (1.f/3.f) * rho * uz * uz + rho * uy * uy * uz * uz + mneq.mneq022;
+		const float m14 = (1.f/9.f) * rho + (1.f/3.f) * rho * ux * ux + (1.f/3.f) * rho * uz * uz + rho * ux * ux * uz * uz + mneq.mneq202;
 		// Subtract Sm - S Mfk fk
 		const float s0 = m0 - smf0;
 		const float s1 = m1 - smf1;
@@ -688,22 +689,22 @@ __host__ __device__ void applyMBBC(
 		const float smf12 = + f[7] - f[10] - f[19] + f[22];
 		const float smf13 = + f[7] + f[10] + f[19] + f[22];
 		const float smf14 = + f[12] + f[15] + f[19] + f[22];
-		// Calculate equilibrium moments
+		// Calculate equilibrium moments and add mneq correction
 		const float m0 = rho;
 		const float m1 = rho * ux;
 		const float m2 = rho * uy;
 		const float m3 = rho * uz;
-		const float m4 = (1.f/3.f) * rho + rho * ux * ux;
-		const float m5 = (1.f/3.f) * rho + rho * uy * uy;
-		const float m6 = (1.f/3.f) * rho + rho * uz * uz;
-		const float m7 = rho * ux * uz;
-		const float m8 = rho * ux * uy;
-		const float m9 = (1.f/3.f) * rho * uy + rho * ux * ux * uy;
-		const float m10 = (1.f/3.f) * rho * uz + rho * ux * ux * uz;
-		const float m11 = (1.f/3.f) * rho * ux + rho * ux * uy * uy;
-		const float m12 = (1.f/3.f) * rho * ux + rho * ux * uz * uz;
-		const float m13 = (1.f/9.f) * rho + (1.f/3.f) * rho * ux * ux + (1.f/3.f) * rho * uz * uz + rho * ux * ux * uz * uz;
-		const float m14 = (1.f/9.f) * rho + (1.f/3.f) * rho * ux * ux + (1.f/3.f) * rho * uy * uy + rho * ux * ux * uy * uy;
+		const float m4 = (1.f/3.f) * rho + rho * ux * ux + mneq.mneq200;
+		const float m5 = (1.f/3.f) * rho + rho * uy * uy + mneq.mneq020;
+		const float m6 = (1.f/3.f) * rho + rho * uz * uz + mneq.mneq002;
+		const float m7 = rho * ux * uz + mneq.mneq101;
+		const float m8 = rho * ux * uy + mneq.mneq110;
+		const float m9 = (1.f/3.f) * rho * uy + rho * ux * ux * uy + mneq.mneq210;
+		const float m10 = (1.f/3.f) * rho * uz + rho * ux * ux * uz + mneq.mneq201;
+		const float m11 = (1.f/3.f) * rho * ux + rho * ux * uy * uy + mneq.mneq120;
+		const float m12 = (1.f/3.f) * rho * ux + rho * ux * uz * uz + mneq.mneq102;
+		const float m13 = (1.f/9.f) * rho + (1.f/3.f) * rho * ux * ux + (1.f/3.f) * rho * uz * uz + rho * ux * ux * uz * uz + mneq.mneq202;
+		const float m14 = (1.f/9.f) * rho + (1.f/3.f) * rho * ux * ux + (1.f/3.f) * rho * uy * uy + rho * ux * ux * uy * uy + mneq.mneq220;
 		// Subtract Sm - S Mfk fk
 		const float s0 = m0 - smf0;
 		const float s1 = m1 - smf1;
@@ -755,22 +756,22 @@ __host__ __device__ void applyMBBC(
 		const float smf12 = + f[13] - f[18] + f[22] - f[23];
 		const float smf13 = + f[13] + f[18] + f[22] + f[23];
 		const float smf14 = + f[12] + f[16] + f[22] + f[23];
-		// Calculate equilibrium moments
+		// Calculate equilibrium moments and add mneq correction
 		const float m0 = rho;
 		const float m1 = rho * ux;
 		const float m2 = rho * uy;
 		const float m3 = rho * uz;
-		const float m4 = (1.f/3.f) * rho + rho * ux * ux;
-		const float m5 = (1.f/3.f) * rho + rho * uy * uy;
-		const float m6 = (1.f/3.f) * rho + rho * uz * uz;
-		const float m7 = rho * uy * uz;
-		const float m8 = rho * ux * uy;
-		const float m9 = (1.f/3.f) * rho * uy + rho * ux * ux * uy;
-		const float m10 = (1.f/3.f) * rho * ux + rho * ux * uy * uy;
-		const float m11 = (1.f/3.f) * rho * uz + rho * uy * uy * uz;
-		const float m12 = (1.f/3.f) * rho * uy + rho * uy * uz * uz;
-		const float m13 = (1.f/9.f) * rho + (1.f/3.f) * rho * uy * uy + (1.f/3.f) * rho * uz * uz + rho * uy * uy * uz * uz;
-		const float m14 = (1.f/9.f) * rho + (1.f/3.f) * rho * ux * ux + (1.f/3.f) * rho * uy * uy + rho * ux * ux * uy * uy;
+		const float m4 = (1.f/3.f) * rho + rho * ux * ux + mneq.mneq200;
+		const float m5 = (1.f/3.f) * rho + rho * uy * uy + mneq.mneq020;
+		const float m6 = (1.f/3.f) * rho + rho * uz * uz + mneq.mneq002;
+		const float m7 = rho * uy * uz + mneq.mneq011;
+		const float m8 = rho * ux * uy + mneq.mneq110;
+		const float m9 = (1.f/3.f) * rho * uy + rho * ux * ux * uy + mneq.mneq210;
+		const float m10 = (1.f/3.f) * rho * ux + rho * ux * uy * uy + mneq.mneq120;
+		const float m11 = (1.f/3.f) * rho * uz + rho * uy * uy * uz + mneq.mneq021;
+		const float m12 = (1.f/3.f) * rho * uy + rho * uy * uz * uz + mneq.mneq012;
+		const float m13 = (1.f/9.f) * rho + (1.f/3.f) * rho * uy * uy + (1.f/3.f) * rho * uz * uz + rho * uy * uy * uz * uz + mneq.mneq022;
+		const float m14 = (1.f/9.f) * rho + (1.f/3.f) * rho * ux * ux + (1.f/3.f) * rho * uy * uy + rho * ux * ux * uy * uy + mneq.mneq220;
 		// Subtract Sm - S Mfk fk
 		const float s0 = m0 - smf0;
 		const float s1 = m1 - smf1;
@@ -822,22 +823,22 @@ __host__ __device__ void applyMBBC(
 		const float smf12 = - f[14] - f[18] - f[20] - f[23];
 		const float smf13 = + f[14] + f[18] + f[20] + f[23];
 		const float smf14 = + f[7] + f[9] + f[20] + f[23];
-		// Calculate equilibrium moments
+		// Calculate equilibrium moments and add mneq correction
 		const float m0 = rho;
 		const float m1 = rho * ux;
 		const float m2 = rho * uy;
 		const float m3 = rho * uz;
-		const float m4 = (1.f/3.f) * rho + rho * ux * ux;
-		const float m5 = (1.f/3.f) * rho + rho * uy * uy;
-		const float m6 = (1.f/3.f) * rho + rho * uz * uz;
-		const float m7 = rho * uy * uz;
-		const float m8 = rho * ux * uz;
-		const float m9 = (1.f/3.f) * rho * uz + rho * ux * ux * uz;
-		const float m10 = (1.f/3.f) * rho * uz + rho * uy * uy * uz;
-		const float m11 = (1.f/3.f) * rho * ux + rho * ux * uz * uz;
-		const float m12 = (1.f/3.f) * rho * uy + rho * uy * uz * uz;
-		const float m13 = (1.f/9.f) * rho + (1.f/3.f) * rho * uy * uy + (1.f/3.f) * rho * uz * uz + rho * uy * uy * uz * uz;
-		const float m14 = (1.f/9.f) * rho + (1.f/3.f) * rho * ux * ux + (1.f/3.f) * rho * uz * uz + rho * ux * ux * uz * uz;
+		const float m4 = (1.f/3.f) * rho + rho * ux * ux + mneq.mneq200;
+		const float m5 = (1.f/3.f) * rho + rho * uy * uy + mneq.mneq020;
+		const float m6 = (1.f/3.f) * rho + rho * uz * uz + mneq.mneq002;
+		const float m7 = rho * uy * uz + mneq.mneq011;
+		const float m8 = rho * ux * uz + mneq.mneq101;
+		const float m9 = (1.f/3.f) * rho * uz + rho * ux * ux * uz + mneq.mneq201;
+		const float m10 = (1.f/3.f) * rho * uz + rho * uy * uy * uz + mneq.mneq021;
+		const float m11 = (1.f/3.f) * rho * ux + rho * ux * uz * uz + mneq.mneq102;
+		const float m12 = (1.f/3.f) * rho * uy + rho * uy * uz * uz + mneq.mneq012;
+		const float m13 = (1.f/9.f) * rho + (1.f/3.f) * rho * uy * uy + (1.f/3.f) * rho * uz * uz + rho * uy * uy * uz * uz + mneq.mneq022;
+		const float m14 = (1.f/9.f) * rho + (1.f/3.f) * rho * ux * ux + (1.f/3.f) * rho * uz * uz + rho * ux * ux * uz * uz + mneq.mneq202;
 		// Subtract Sm - S Mfk fk
 		const float s0 = m0 - smf0;
 		const float s1 = m1 - smf1;
@@ -889,22 +890,22 @@ __host__ __device__ void applyMBBC(
 		const float smf12 = - f[8] + f[9] + f[20] - f[21];
 		const float smf13 = + f[8] + f[9] + f[20] + f[21];
 		const float smf14 = + f[11] + f[16] + f[20] + f[21];
-		// Calculate equilibrium moments
+		// Calculate equilibrium moments and add mneq correction
 		const float m0 = rho;
 		const float m1 = rho * ux;
 		const float m2 = rho * uy;
 		const float m3 = rho * uz;
-		const float m4 = (1.f/3.f) * rho + rho * ux * ux;
-		const float m5 = (1.f/3.f) * rho + rho * uy * uy;
-		const float m6 = (1.f/3.f) * rho + rho * uz * uz;
-		const float m7 = rho * ux * uz;
-		const float m8 = rho * ux * uy;
-		const float m9 = (1.f/3.f) * rho * uy + rho * ux * ux * uy;
-		const float m10 = (1.f/3.f) * rho * uz + rho * ux * ux * uz;
-		const float m11 = (1.f/3.f) * rho * ux + rho * ux * uy * uy;
-		const float m12 = (1.f/3.f) * rho * ux + rho * ux * uz * uz;
-		const float m13 = (1.f/9.f) * rho + (1.f/3.f) * rho * ux * ux + (1.f/3.f) * rho * uz * uz + rho * ux * ux * uz * uz;
-		const float m14 = (1.f/9.f) * rho + (1.f/3.f) * rho * ux * ux + (1.f/3.f) * rho * uy * uy + rho * ux * ux * uy * uy;
+		const float m4 = (1.f/3.f) * rho + rho * ux * ux + mneq.mneq200;
+		const float m5 = (1.f/3.f) * rho + rho * uy * uy + mneq.mneq020;
+		const float m6 = (1.f/3.f) * rho + rho * uz * uz + mneq.mneq002;
+		const float m7 = rho * ux * uz + mneq.mneq101;
+		const float m8 = rho * ux * uy + mneq.mneq110;
+		const float m9 = (1.f/3.f) * rho * uy + rho * ux * ux * uy + mneq.mneq210;
+		const float m10 = (1.f/3.f) * rho * uz + rho * ux * ux * uz + mneq.mneq201;
+		const float m11 = (1.f/3.f) * rho * ux + rho * ux * uy * uy + mneq.mneq120;
+		const float m12 = (1.f/3.f) * rho * ux + rho * ux * uz * uz + mneq.mneq102;
+		const float m13 = (1.f/9.f) * rho + (1.f/3.f) * rho * ux * ux + (1.f/3.f) * rho * uz * uz + rho * ux * ux * uz * uz + mneq.mneq202;
+		const float m14 = (1.f/9.f) * rho + (1.f/3.f) * rho * ux * ux + (1.f/3.f) * rho * uy * uy + rho * ux * ux * uy * uy + mneq.mneq220;
 		// Subtract Sm - S Mfk fk
 		const float s0 = m0 - smf0;
 		const float s1 = m1 - smf1;
@@ -956,22 +957,22 @@ __host__ __device__ void applyMBBC(
 		const float smf12 = - f[14] + f[17] - f[21] + f[24];
 		const float smf13 = + f[14] + f[17] + f[21] + f[24];
 		const float smf14 = + f[11] + f[15] + f[21] + f[24];
-		// Calculate equilibrium moments
+		// Calculate equilibrium moments and add mneq correction
 		const float m0 = rho;
 		const float m1 = rho * ux;
 		const float m2 = rho * uy;
 		const float m3 = rho * uz;
-		const float m4 = (1.f/3.f) * rho + rho * ux * ux;
-		const float m5 = (1.f/3.f) * rho + rho * uy * uy;
-		const float m6 = (1.f/3.f) * rho + rho * uz * uz;
-		const float m7 = rho * uy * uz;
-		const float m8 = rho * ux * uy;
-		const float m9 = (1.f/3.f) * rho * uy + rho * ux * ux * uy;
-		const float m10 = (1.f/3.f) * rho * ux + rho * ux * uy * uy;
-		const float m11 = (1.f/3.f) * rho * uz + rho * uy * uy * uz;
-		const float m12 = (1.f/3.f) * rho * uy + rho * uy * uz * uz;
-		const float m13 = (1.f/9.f) * rho + (1.f/3.f) * rho * uy * uy + (1.f/3.f) * rho * uz * uz + rho * uy * uy * uz * uz;
-		const float m14 = (1.f/9.f) * rho + (1.f/3.f) * rho * ux * ux + (1.f/3.f) * rho * uy * uy + rho * ux * ux * uy * uy;
+		const float m4 = (1.f/3.f) * rho + rho * ux * ux + mneq.mneq200;
+		const float m5 = (1.f/3.f) * rho + rho * uy * uy + mneq.mneq020;
+		const float m6 = (1.f/3.f) * rho + rho * uz * uz + mneq.mneq002;
+		const float m7 = rho * uy * uz + mneq.mneq011;
+		const float m8 = rho * ux * uy + mneq.mneq110;
+		const float m9 = (1.f/3.f) * rho * uy + rho * ux * ux * uy + mneq.mneq210;
+		const float m10 = (1.f/3.f) * rho * ux + rho * ux * uy * uy + mneq.mneq120;
+		const float m11 = (1.f/3.f) * rho * uz + rho * uy * uy * uz + mneq.mneq021;
+		const float m12 = (1.f/3.f) * rho * uy + rho * uy * uz * uz + mneq.mneq012;
+		const float m13 = (1.f/9.f) * rho + (1.f/3.f) * rho * uy * uy + (1.f/3.f) * rho * uz * uz + rho * uy * uy * uz * uz + mneq.mneq022;
+		const float m14 = (1.f/9.f) * rho + (1.f/3.f) * rho * ux * ux + (1.f/3.f) * rho * uy * uy + rho * ux * ux * uy * uy + mneq.mneq220;
 		// Subtract Sm - S Mfk fk
 		const float s0 = m0 - smf0;
 		const float s1 = m1 - smf1;
@@ -1023,22 +1024,22 @@ __host__ __device__ void applyMBBC(
 		const float smf12 = + f[13] + f[17] + f[19] + f[24];
 		const float smf13 = + f[13] + f[17] + f[19] + f[24];
 		const float smf14 = + f[8] + f[10] + f[19] + f[24];
-		// Calculate equilibrium moments
+		// Calculate equilibrium moments and add mneq correction
 		const float m0 = rho;
 		const float m1 = rho * ux;
 		const float m2 = rho * uy;
 		const float m3 = rho * uz;
-		const float m4 = (1.f/3.f) * rho + rho * ux * ux;
-		const float m5 = (1.f/3.f) * rho + rho * uy * uy;
-		const float m6 = (1.f/3.f) * rho + rho * uz * uz;
-		const float m7 = rho * uy * uz;
-		const float m8 = rho * ux * uz;
-		const float m9 = (1.f/3.f) * rho * uz + rho * ux * ux * uz;
-		const float m10 = (1.f/3.f) * rho * uz + rho * uy * uy * uz;
-		const float m11 = (1.f/3.f) * rho * ux + rho * ux * uz * uz;
-		const float m12 = (1.f/3.f) * rho * uy + rho * uy * uz * uz;
-		const float m13 = (1.f/9.f) * rho + (1.f/3.f) * rho * uy * uy + (1.f/3.f) * rho * uz * uz + rho * uy * uy * uz * uz;
-		const float m14 = (1.f/9.f) * rho + (1.f/3.f) * rho * ux * ux + (1.f/3.f) * rho * uz * uz + rho * ux * ux * uz * uz;
+		const float m4 = (1.f/3.f) * rho + rho * ux * ux + mneq.mneq200;
+		const float m5 = (1.f/3.f) * rho + rho * uy * uy + mneq.mneq020;
+		const float m6 = (1.f/3.f) * rho + rho * uz * uz + mneq.mneq002;
+		const float m7 = rho * uy * uz + mneq.mneq011;
+		const float m8 = rho * ux * uz + mneq.mneq101;
+		const float m9 = (1.f/3.f) * rho * uz + rho * ux * ux * uz + mneq.mneq201;
+		const float m10 = (1.f/3.f) * rho * uz + rho * uy * uy * uz + mneq.mneq021;
+		const float m11 = (1.f/3.f) * rho * ux + rho * ux * uz * uz + mneq.mneq102;
+		const float m12 = (1.f/3.f) * rho * uy + rho * uy * uz * uz + mneq.mneq012;
+		const float m13 = (1.f/9.f) * rho + (1.f/3.f) * rho * uy * uy + (1.f/3.f) * rho * uz * uz + rho * uy * uy * uz * uz + mneq.mneq022;
+		const float m14 = (1.f/9.f) * rho + (1.f/3.f) * rho * ux * ux + (1.f/3.f) * rho * uz * uz + rho * ux * ux * uz * uz + mneq.mneq202;
 		// Subtract Sm - S Mfk fk
 		const float s0 = m0 - smf0;
 		const float s1 = m1 - smf1;
@@ -1094,26 +1095,26 @@ __host__ __device__ void applyMBBC(
 		const float smf16 = + f[17] + f[26];
 		const float smf17 = + f[9] + f[26];
 		const float smf18 = + f[12] + f[26];
-		// Calculate equilibrium moments
+		// Calculate equilibrium moments and add mneq correction
 		const float m0 = rho;
 		const float m1 = rho * ux;
 		const float m2 = rho * uy;
 		const float m3 = rho * uz;
-		const float m4 = (1.f/3.f) * rho + rho * ux * ux;
-		const float m5 = (1.f/3.f) * rho + rho * uy * uy;
-		const float m6 = (1.f/3.f) * rho + rho * uz * uz;
-		const float m7 = rho * uy * uz;
-		const float m8 = rho * ux * uz;
-		const float m9 = rho * ux * uy;
-		const float m10 = (1.f/3.f) * rho * uy + rho * ux * ux * uy;
-		const float m11 = (1.f/3.f) * rho * uz + rho * ux * ux * uz;
-		const float m12 = (1.f/3.f) * rho * ux + rho * ux * uy * uy;
-		const float m13 = (1.f/3.f) * rho * uz + rho * uy * uy * uz;
-		const float m14 = (1.f/3.f) * rho * ux + rho * ux * uz * uz;
-		const float m15 = (1.f/3.f) * rho * uy + rho * uy * uz * uz;
-		const float m16 = (1.f/9.f) * rho + (1.f/3.f) * rho * uy * uy + (1.f/3.f) * rho * uz * uz + rho * uy * uy * uz * uz;
-		const float m17 = (1.f/9.f) * rho + (1.f/3.f) * rho * ux * ux + (1.f/3.f) * rho * uz * uz + rho * ux * ux * uz * uz;
-		const float m18 = (1.f/9.f) * rho + (1.f/3.f) * rho * ux * ux + (1.f/3.f) * rho * uy * uy + rho * ux * ux * uy * uy;
+		const float m4 = (1.f/3.f) * rho + rho * ux * ux + mneq.mneq200;
+		const float m5 = (1.f/3.f) * rho + rho * uy * uy + mneq.mneq020;
+		const float m6 = (1.f/3.f) * rho + rho * uz * uz + mneq.mneq002;
+		const float m7 = rho * uy * uz + mneq.mneq011;
+		const float m8 = rho * ux * uz + mneq.mneq101;
+		const float m9 = rho * ux * uy + mneq.mneq110;
+		const float m10 = (1.f/3.f) * rho * uy + rho * ux * ux * uy + mneq.mneq210;
+		const float m11 = (1.f/3.f) * rho * uz + rho * ux * ux * uz + mneq.mneq201;
+		const float m12 = (1.f/3.f) * rho * ux + rho * ux * uy * uy + mneq.mneq120;
+		const float m13 = (1.f/3.f) * rho * uz + rho * uy * uy * uz + mneq.mneq021;
+		const float m14 = (1.f/3.f) * rho * ux + rho * ux * uz * uz + mneq.mneq102;
+		const float m15 = (1.f/3.f) * rho * uy + rho * uy * uz * uz + mneq.mneq012;
+		const float m16 = (1.f/9.f) * rho + (1.f/3.f) * rho * uy * uy + (1.f/3.f) * rho * uz * uz + rho * uy * uy * uz * uz + mneq.mneq022;
+		const float m17 = (1.f/9.f) * rho + (1.f/3.f) * rho * ux * ux + (1.f/3.f) * rho * uz * uz + rho * ux * ux * uz * uz + mneq.mneq202;
+		const float m18 = (1.f/9.f) * rho + (1.f/3.f) * rho * ux * ux + (1.f/3.f) * rho * uy * uy + rho * ux * ux * uy * uy + mneq.mneq220;
 		// Subtract Sm - S Mfk fk
 		const float s0 = m0 - smf0;
 		const float s1 = m1 - smf1;
@@ -1177,26 +1178,26 @@ __host__ __device__ void applyMBBC(
 		const float smf16 = + f[18] + f[25];
 		const float smf17 = + f[10] + f[25];
 		const float smf18 = + f[11] + f[25];
-		// Calculate equilibrium moments
+		// Calculate equilibrium moments and add mneq correction
 		const float m0 = rho;
 		const float m1 = rho * ux;
 		const float m2 = rho * uy;
 		const float m3 = rho * uz;
-		const float m4 = (1.f/3.f) * rho + rho * ux * ux;
-		const float m5 = (1.f/3.f) * rho + rho * uy * uy;
-		const float m6 = (1.f/3.f) * rho + rho * uz * uz;
-		const float m7 = rho * uy * uz;
-		const float m8 = rho * ux * uz;
-		const float m9 = rho * ux * uy;
-		const float m10 = (1.f/3.f) * rho * uy + rho * ux * ux * uy;
-		const float m11 = (1.f/3.f) * rho * uz + rho * ux * ux * uz;
-		const float m12 = (1.f/3.f) * rho * ux + rho * ux * uy * uy;
-		const float m13 = (1.f/3.f) * rho * uz + rho * uy * uy * uz;
-		const float m14 = (1.f/3.f) * rho * ux + rho * ux * uz * uz;
-		const float m15 = (1.f/3.f) * rho * uy + rho * uy * uz * uz;
-		const float m16 = (1.f/9.f) * rho + (1.f/3.f) * rho * uy * uy + (1.f/3.f) * rho * uz * uz + rho * uy * uy * uz * uz;
-		const float m17 = (1.f/9.f) * rho + (1.f/3.f) * rho * ux * ux + (1.f/3.f) * rho * uz * uz + rho * ux * ux * uz * uz;
-		const float m18 = (1.f/9.f) * rho + (1.f/3.f) * rho * ux * ux + (1.f/3.f) * rho * uy * uy + rho * ux * ux * uy * uy;
+		const float m4 = (1.f/3.f) * rho + rho * ux * ux + mneq.mneq200;
+		const float m5 = (1.f/3.f) * rho + rho * uy * uy + mneq.mneq020;
+		const float m6 = (1.f/3.f) * rho + rho * uz * uz + mneq.mneq002;
+		const float m7 = rho * uy * uz + mneq.mneq011;
+		const float m8 = rho * ux * uz + mneq.mneq101;
+		const float m9 = rho * ux * uy + mneq.mneq110;
+		const float m10 = (1.f/3.f) * rho * uy + rho * ux * ux * uy + mneq.mneq210;
+		const float m11 = (1.f/3.f) * rho * uz + rho * ux * ux * uz + mneq.mneq201;
+		const float m12 = (1.f/3.f) * rho * ux + rho * ux * uy * uy + mneq.mneq120;
+		const float m13 = (1.f/3.f) * rho * uz + rho * uy * uy * uz + mneq.mneq021;
+		const float m14 = (1.f/3.f) * rho * ux + rho * ux * uz * uz + mneq.mneq102;
+		const float m15 = (1.f/3.f) * rho * uy + rho * uy * uz * uz + mneq.mneq012;
+		const float m16 = (1.f/9.f) * rho + (1.f/3.f) * rho * uy * uy + (1.f/3.f) * rho * uz * uz + rho * uy * uy * uz * uz + mneq.mneq022;
+		const float m17 = (1.f/9.f) * rho + (1.f/3.f) * rho * ux * ux + (1.f/3.f) * rho * uz * uz + rho * ux * ux * uz * uz + mneq.mneq202;
+		const float m18 = (1.f/9.f) * rho + (1.f/3.f) * rho * ux * ux + (1.f/3.f) * rho * uy * uy + rho * ux * ux * uy * uy + mneq.mneq220;
 		// Subtract Sm - S Mfk fk
 		const float s0 = m0 - smf0;
 		const float s1 = m1 - smf1;
@@ -1260,26 +1261,26 @@ __host__ __device__ void applyMBBC(
 		const float smf16 = + f[17] + f[24];
 		const float smf17 = + f[8] + f[24];
 		const float smf18 = + f[15] + f[24];
-		// Calculate equilibrium moments
+		// Calculate equilibrium moments and add mneq correction
 		const float m0 = rho;
 		const float m1 = rho * ux;
 		const float m2 = rho * uy;
 		const float m3 = rho * uz;
-		const float m4 = (1.f/3.f) * rho + rho * ux * ux;
-		const float m5 = (1.f/3.f) * rho + rho * uy * uy;
-		const float m6 = (1.f/3.f) * rho + rho * uz * uz;
-		const float m7 = rho * uy * uz;
-		const float m8 = rho * ux * uz;
-		const float m9 = rho * ux * uy;
-		const float m10 = (1.f/3.f) * rho * uy + rho * ux * ux * uy;
-		const float m11 = (1.f/3.f) * rho * uz + rho * ux * ux * uz;
-		const float m12 = (1.f/3.f) * rho * ux + rho * ux * uy * uy;
-		const float m13 = (1.f/3.f) * rho * uz + rho * uy * uy * uz;
-		const float m14 = (1.f/3.f) * rho * ux + rho * ux * uz * uz;
-		const float m15 = (1.f/3.f) * rho * uy + rho * uy * uz * uz;
-		const float m16 = (1.f/9.f) * rho + (1.f/3.f) * rho * uy * uy + (1.f/3.f) * rho * uz * uz + rho * uy * uy * uz * uz;
-		const float m17 = (1.f/9.f) * rho + (1.f/3.f) * rho * ux * ux + (1.f/3.f) * rho * uz * uz + rho * ux * ux * uz * uz;
-		const float m18 = (1.f/9.f) * rho + (1.f/3.f) * rho * ux * ux + (1.f/3.f) * rho * uy * uy + rho * ux * ux * uy * uy;
+		const float m4 = (1.f/3.f) * rho + rho * ux * ux + mneq.mneq200;
+		const float m5 = (1.f/3.f) * rho + rho * uy * uy + mneq.mneq020;
+		const float m6 = (1.f/3.f) * rho + rho * uz * uz + mneq.mneq002;
+		const float m7 = rho * uy * uz + mneq.mneq011;
+		const float m8 = rho * ux * uz + mneq.mneq101;
+		const float m9 = rho * ux * uy + mneq.mneq110;
+		const float m10 = (1.f/3.f) * rho * uy + rho * ux * ux * uy + mneq.mneq210;
+		const float m11 = (1.f/3.f) * rho * uz + rho * ux * ux * uz + mneq.mneq201;
+		const float m12 = (1.f/3.f) * rho * ux + rho * ux * uy * uy + mneq.mneq120;
+		const float m13 = (1.f/3.f) * rho * uz + rho * uy * uy * uz + mneq.mneq021;
+		const float m14 = (1.f/3.f) * rho * ux + rho * ux * uz * uz + mneq.mneq102;
+		const float m15 = (1.f/3.f) * rho * uy + rho * uy * uz * uz + mneq.mneq012;
+		const float m16 = (1.f/9.f) * rho + (1.f/3.f) * rho * uy * uy + (1.f/3.f) * rho * uz * uz + rho * uy * uy * uz * uz + mneq.mneq022;
+		const float m17 = (1.f/9.f) * rho + (1.f/3.f) * rho * ux * ux + (1.f/3.f) * rho * uz * uz + rho * ux * ux * uz * uz + mneq.mneq202;
+		const float m18 = (1.f/9.f) * rho + (1.f/3.f) * rho * ux * ux + (1.f/3.f) * rho * uy * uy + rho * ux * ux * uy * uy + mneq.mneq220;
 		// Subtract Sm - S Mfk fk
 		const float s0 = m0 - smf0;
 		const float s1 = m1 - smf1;
@@ -1343,26 +1344,26 @@ __host__ __device__ void applyMBBC(
 		const float smf16 = + f[14] + f[20];
 		const float smf17 = + f[9] + f[20];
 		const float smf18 = + f[16] + f[20];
-		// Calculate equilibrium moments
+		// Calculate equilibrium moments and add mneq correction
 		const float m0 = rho;
 		const float m1 = rho * ux;
 		const float m2 = rho * uy;
 		const float m3 = rho * uz;
-		const float m4 = (1.f/3.f) * rho + rho * ux * ux;
-		const float m5 = (1.f/3.f) * rho + rho * uy * uy;
-		const float m6 = (1.f/3.f) * rho + rho * uz * uz;
-		const float m7 = rho * uy * uz;
-		const float m8 = rho * ux * uz;
-		const float m9 = rho * ux * uy;
-		const float m10 = (1.f/3.f) * rho * uy + rho * ux * ux * uy;
-		const float m11 = (1.f/3.f) * rho * uz + rho * ux * ux * uz;
-		const float m12 = (1.f/3.f) * rho * ux + rho * ux * uy * uy;
-		const float m13 = (1.f/3.f) * rho * uz + rho * uy * uy * uz;
-		const float m14 = (1.f/3.f) * rho * ux + rho * ux * uz * uz;
-		const float m15 = (1.f/3.f) * rho * uy + rho * uy * uz * uz;
-		const float m16 = (1.f/9.f) * rho + (1.f/3.f) * rho * uy * uy + (1.f/3.f) * rho * uz * uz + rho * uy * uy * uz * uz;
-		const float m17 = (1.f/9.f) * rho + (1.f/3.f) * rho * ux * ux + (1.f/3.f) * rho * uz * uz + rho * ux * ux * uz * uz;
-		const float m18 = (1.f/9.f) * rho + (1.f/3.f) * rho * ux * ux + (1.f/3.f) * rho * uy * uy + rho * ux * ux * uy * uy;
+		const float m4 = (1.f/3.f) * rho + rho * ux * ux + mneq.mneq200;
+		const float m5 = (1.f/3.f) * rho + rho * uy * uy + mneq.mneq020;
+		const float m6 = (1.f/3.f) * rho + rho * uz * uz + mneq.mneq002;
+		const float m7 = rho * uy * uz + mneq.mneq011;
+		const float m8 = rho * ux * uz + mneq.mneq101;
+		const float m9 = rho * ux * uy + mneq.mneq110;
+		const float m10 = (1.f/3.f) * rho * uy + rho * ux * ux * uy + mneq.mneq210;
+		const float m11 = (1.f/3.f) * rho * uz + rho * ux * ux * uz + mneq.mneq201;
+		const float m12 = (1.f/3.f) * rho * ux + rho * ux * uy * uy + mneq.mneq120;
+		const float m13 = (1.f/3.f) * rho * uz + rho * uy * uy * uz + mneq.mneq021;
+		const float m14 = (1.f/3.f) * rho * ux + rho * ux * uz * uz + mneq.mneq102;
+		const float m15 = (1.f/3.f) * rho * uy + rho * uy * uz * uz + mneq.mneq012;
+		const float m16 = (1.f/9.f) * rho + (1.f/3.f) * rho * uy * uy + (1.f/3.f) * rho * uz * uz + rho * uy * uy * uz * uz + mneq.mneq022;
+		const float m17 = (1.f/9.f) * rho + (1.f/3.f) * rho * ux * ux + (1.f/3.f) * rho * uz * uz + rho * ux * ux * uz * uz + mneq.mneq202;
+		const float m18 = (1.f/9.f) * rho + (1.f/3.f) * rho * ux * ux + (1.f/3.f) * rho * uy * uy + rho * ux * ux * uy * uy + mneq.mneq220;
 		// Subtract Sm - S Mfk fk
 		const float s0 = m0 - smf0;
 		const float s1 = m1 - smf1;
@@ -1426,26 +1427,26 @@ __host__ __device__ void applyMBBC(
 		const float smf16 = + f[13] + f[22];
 		const float smf17 = + f[7] + f[22];
 		const float smf18 = + f[12] + f[22];
-		// Calculate equilibrium moments
+		// Calculate equilibrium moments and add mneq correction
 		const float m0 = rho;
 		const float m1 = rho * ux;
 		const float m2 = rho * uy;
 		const float m3 = rho * uz;
-		const float m4 = (1.f/3.f) * rho + rho * ux * ux;
-		const float m5 = (1.f/3.f) * rho + rho * uy * uy;
-		const float m6 = (1.f/3.f) * rho + rho * uz * uz;
-		const float m7 = rho * uy * uz;
-		const float m8 = rho * ux * uz;
-		const float m9 = rho * ux * uy;
-		const float m10 = (1.f/3.f) * rho * uy + rho * ux * ux * uy;
-		const float m11 = (1.f/3.f) * rho * uz + rho * ux * ux * uz;
-		const float m12 = (1.f/3.f) * rho * ux + rho * ux * uy * uy;
-		const float m13 = (1.f/3.f) * rho * uz + rho * uy * uy * uz;
-		const float m14 = (1.f/3.f) * rho * ux + rho * ux * uz * uz;
-		const float m15 = (1.f/3.f) * rho * uy + rho * uy * uz * uz;
-		const float m16 = (1.f/9.f) * rho + (1.f/3.f) * rho * uy * uy + (1.f/3.f) * rho * uz * uz + rho * uy * uy * uz * uz;
-		const float m17 = (1.f/9.f) * rho + (1.f/3.f) * rho * ux * ux + (1.f/3.f) * rho * uz * uz + rho * ux * ux * uz * uz;
-		const float m18 = (1.f/9.f) * rho + (1.f/3.f) * rho * ux * ux + (1.f/3.f) * rho * uy * uy + rho * ux * ux * uy * uy;
+		const float m4 = (1.f/3.f) * rho + rho * ux * ux + mneq.mneq200;
+		const float m5 = (1.f/3.f) * rho + rho * uy * uy + mneq.mneq020;
+		const float m6 = (1.f/3.f) * rho + rho * uz * uz + mneq.mneq002;
+		const float m7 = rho * uy * uz + mneq.mneq011;
+		const float m8 = rho * ux * uz + mneq.mneq101;
+		const float m9 = rho * ux * uy + mneq.mneq110;
+		const float m10 = (1.f/3.f) * rho * uy + rho * ux * ux * uy + mneq.mneq210;
+		const float m11 = (1.f/3.f) * rho * uz + rho * ux * ux * uz + mneq.mneq201;
+		const float m12 = (1.f/3.f) * rho * ux + rho * ux * uy * uy + mneq.mneq120;
+		const float m13 = (1.f/3.f) * rho * uz + rho * uy * uy * uz + mneq.mneq021;
+		const float m14 = (1.f/3.f) * rho * ux + rho * ux * uz * uz + mneq.mneq102;
+		const float m15 = (1.f/3.f) * rho * uy + rho * uy * uz * uz + mneq.mneq012;
+		const float m16 = (1.f/9.f) * rho + (1.f/3.f) * rho * uy * uy + (1.f/3.f) * rho * uz * uz + rho * uy * uy * uz * uz + mneq.mneq022;
+		const float m17 = (1.f/9.f) * rho + (1.f/3.f) * rho * ux * ux + (1.f/3.f) * rho * uz * uz + rho * ux * ux * uz * uz + mneq.mneq202;
+		const float m18 = (1.f/9.f) * rho + (1.f/3.f) * rho * ux * ux + (1.f/3.f) * rho * uy * uy + rho * ux * ux * uy * uy + mneq.mneq220;
 		// Subtract Sm - S Mfk fk
 		const float s0 = m0 - smf0;
 		const float s1 = m1 - smf1;
@@ -1509,26 +1510,26 @@ __host__ __device__ void applyMBBC(
 		const float smf16 = + f[18] + f[23];
 		const float smf17 = + f[7] + f[23];
 		const float smf18 = + f[16] + f[23];
-		// Calculate equilibrium moments
+		// Calculate equilibrium moments and add mneq correction
 		const float m0 = rho;
 		const float m1 = rho * ux;
 		const float m2 = rho * uy;
 		const float m3 = rho * uz;
-		const float m4 = (1.f/3.f) * rho + rho * ux * ux;
-		const float m5 = (1.f/3.f) * rho + rho * uy * uy;
-		const float m6 = (1.f/3.f) * rho + rho * uz * uz;
-		const float m7 = rho * uy * uz;
-		const float m8 = rho * ux * uz;
-		const float m9 = rho * ux * uy;
-		const float m10 = (1.f/3.f) * rho * uy + rho * ux * ux * uy;
-		const float m11 = (1.f/3.f) * rho * uz + rho * ux * ux * uz;
-		const float m12 = (1.f/3.f) * rho * ux + rho * ux * uy * uy;
-		const float m13 = (1.f/3.f) * rho * uz + rho * uy * uy * uz;
-		const float m14 = (1.f/3.f) * rho * ux + rho * ux * uz * uz;
-		const float m15 = (1.f/3.f) * rho * uy + rho * uy * uz * uz;
-		const float m16 = (1.f/9.f) * rho + (1.f/3.f) * rho * uy * uy + (1.f/3.f) * rho * uz * uz + rho * uy * uy * uz * uz;
-		const float m17 = (1.f/9.f) * rho + (1.f/3.f) * rho * ux * ux + (1.f/3.f) * rho * uz * uz + rho * ux * ux * uz * uz;
-		const float m18 = (1.f/9.f) * rho + (1.f/3.f) * rho * ux * ux + (1.f/3.f) * rho * uy * uy + rho * ux * ux * uy * uy;
+		const float m4 = (1.f/3.f) * rho + rho * ux * ux + mneq.mneq200;
+		const float m5 = (1.f/3.f) * rho + rho * uy * uy + mneq.mneq020;
+		const float m6 = (1.f/3.f) * rho + rho * uz * uz + mneq.mneq002;
+		const float m7 = rho * uy * uz + mneq.mneq011;
+		const float m8 = rho * ux * uz + mneq.mneq101;
+		const float m9 = rho * ux * uy + mneq.mneq110;
+		const float m10 = (1.f/3.f) * rho * uy + rho * ux * ux * uy + mneq.mneq210;
+		const float m11 = (1.f/3.f) * rho * uz + rho * ux * ux * uz + mneq.mneq201;
+		const float m12 = (1.f/3.f) * rho * ux + rho * ux * uy * uy + mneq.mneq120;
+		const float m13 = (1.f/3.f) * rho * uz + rho * uy * uy * uz + mneq.mneq021;
+		const float m14 = (1.f/3.f) * rho * ux + rho * ux * uz * uz + mneq.mneq102;
+		const float m15 = (1.f/3.f) * rho * uy + rho * uy * uz * uz + mneq.mneq012;
+		const float m16 = (1.f/9.f) * rho + (1.f/3.f) * rho * uy * uy + (1.f/3.f) * rho * uz * uz + rho * uy * uy * uz * uz + mneq.mneq022;
+		const float m17 = (1.f/9.f) * rho + (1.f/3.f) * rho * ux * ux + (1.f/3.f) * rho * uz * uz + rho * ux * ux * uz * uz + mneq.mneq202;
+		const float m18 = (1.f/9.f) * rho + (1.f/3.f) * rho * ux * ux + (1.f/3.f) * rho * uy * uy + rho * ux * ux * uy * uy + mneq.mneq220;
 		// Subtract Sm - S Mfk fk
 		const float s0 = m0 - smf0;
 		const float s1 = m1 - smf1;
@@ -1592,26 +1593,26 @@ __host__ __device__ void applyMBBC(
 		const float smf16 = + f[13] + f[19];
 		const float smf17 = + f[10] + f[19];
 		const float smf18 = + f[15] + f[19];
-		// Calculate equilibrium moments
+		// Calculate equilibrium moments and add mneq correction
 		const float m0 = rho;
 		const float m1 = rho * ux;
 		const float m2 = rho * uy;
 		const float m3 = rho * uz;
-		const float m4 = (1.f/3.f) * rho + rho * ux * ux;
-		const float m5 = (1.f/3.f) * rho + rho * uy * uy;
-		const float m6 = (1.f/3.f) * rho + rho * uz * uz;
-		const float m7 = rho * uy * uz;
-		const float m8 = rho * ux * uz;
-		const float m9 = rho * ux * uy;
-		const float m10 = (1.f/3.f) * rho * uy + rho * ux * ux * uy;
-		const float m11 = (1.f/3.f) * rho * uz + rho * ux * ux * uz;
-		const float m12 = (1.f/3.f) * rho * ux + rho * ux * uy * uy;
-		const float m13 = (1.f/3.f) * rho * uz + rho * uy * uy * uz;
-		const float m14 = (1.f/3.f) * rho * ux + rho * ux * uz * uz;
-		const float m15 = (1.f/3.f) * rho * uy + rho * uy * uz * uz;
-		const float m16 = (1.f/9.f) * rho + (1.f/3.f) * rho * uy * uy + (1.f/3.f) * rho * uz * uz + rho * uy * uy * uz * uz;
-		const float m17 = (1.f/9.f) * rho + (1.f/3.f) * rho * ux * ux + (1.f/3.f) * rho * uz * uz + rho * ux * ux * uz * uz;
-		const float m18 = (1.f/9.f) * rho + (1.f/3.f) * rho * ux * ux + (1.f/3.f) * rho * uy * uy + rho * ux * ux * uy * uy;
+		const float m4 = (1.f/3.f) * rho + rho * ux * ux + mneq.mneq200;
+		const float m5 = (1.f/3.f) * rho + rho * uy * uy + mneq.mneq020;
+		const float m6 = (1.f/3.f) * rho + rho * uz * uz + mneq.mneq002;
+		const float m7 = rho * uy * uz + mneq.mneq011;
+		const float m8 = rho * ux * uz + mneq.mneq101;
+		const float m9 = rho * ux * uy + mneq.mneq110;
+		const float m10 = (1.f/3.f) * rho * uy + rho * ux * ux * uy + mneq.mneq210;
+		const float m11 = (1.f/3.f) * rho * uz + rho * ux * ux * uz + mneq.mneq201;
+		const float m12 = (1.f/3.f) * rho * ux + rho * ux * uy * uy + mneq.mneq120;
+		const float m13 = (1.f/3.f) * rho * uz + rho * uy * uy * uz + mneq.mneq021;
+		const float m14 = (1.f/3.f) * rho * ux + rho * ux * uz * uz + mneq.mneq102;
+		const float m15 = (1.f/3.f) * rho * uy + rho * uy * uz * uz + mneq.mneq012;
+		const float m16 = (1.f/9.f) * rho + (1.f/3.f) * rho * uy * uy + (1.f/3.f) * rho * uz * uz + rho * uy * uy * uz * uz + mneq.mneq022;
+		const float m17 = (1.f/9.f) * rho + (1.f/3.f) * rho * ux * ux + (1.f/3.f) * rho * uz * uz + rho * ux * ux * uz * uz + mneq.mneq202;
+		const float m18 = (1.f/9.f) * rho + (1.f/3.f) * rho * ux * ux + (1.f/3.f) * rho * uy * uy + rho * ux * ux * uy * uy + mneq.mneq220;
 		// Subtract Sm - S Mfk fk
 		const float s0 = m0 - smf0;
 		const float s1 = m1 - smf1;
@@ -1675,26 +1676,26 @@ __host__ __device__ void applyMBBC(
 		const float smf16 = + f[14] + f[21];
 		const float smf17 = + f[8] + f[21];
 		const float smf18 = + f[11] + f[21];
-		// Calculate equilibrium moments
+		// Calculate equilibrium moments and add mneq correction
 		const float m0 = rho;
 		const float m1 = rho * ux;
 		const float m2 = rho * uy;
 		const float m3 = rho * uz;
-		const float m4 = (1.f/3.f) * rho + rho * ux * ux;
-		const float m5 = (1.f/3.f) * rho + rho * uy * uy;
-		const float m6 = (1.f/3.f) * rho + rho * uz * uz;
-		const float m7 = rho * uy * uz;
-		const float m8 = rho * ux * uz;
-		const float m9 = rho * ux * uy;
-		const float m10 = (1.f/3.f) * rho * uy + rho * ux * ux * uy;
-		const float m11 = (1.f/3.f) * rho * uz + rho * ux * ux * uz;
-		const float m12 = (1.f/3.f) * rho * ux + rho * ux * uy * uy;
-		const float m13 = (1.f/3.f) * rho * uz + rho * uy * uy * uz;
-		const float m14 = (1.f/3.f) * rho * ux + rho * ux * uz * uz;
-		const float m15 = (1.f/3.f) * rho * uy + rho * uy * uz * uz;
-		const float m16 = (1.f/9.f) * rho + (1.f/3.f) * rho * uy * uy + (1.f/3.f) * rho * uz * uz + rho * uy * uy * uz * uz;
-		const float m17 = (1.f/9.f) * rho + (1.f/3.f) * rho * ux * ux + (1.f/3.f) * rho * uz * uz + rho * ux * ux * uz * uz;
-		const float m18 = (1.f/9.f) * rho + (1.f/3.f) * rho * ux * ux + (1.f/3.f) * rho * uy * uy + rho * ux * ux * uy * uy;
+		const float m4 = (1.f/3.f) * rho + rho * ux * ux + mneq.mneq200;
+		const float m5 = (1.f/3.f) * rho + rho * uy * uy + mneq.mneq020;
+		const float m6 = (1.f/3.f) * rho + rho * uz * uz + mneq.mneq002;
+		const float m7 = rho * uy * uz + mneq.mneq011;
+		const float m8 = rho * ux * uz + mneq.mneq101;
+		const float m9 = rho * ux * uy + mneq.mneq110;
+		const float m10 = (1.f/3.f) * rho * uy + rho * ux * ux * uy + mneq.mneq210;
+		const float m11 = (1.f/3.f) * rho * uz + rho * ux * ux * uz + mneq.mneq201;
+		const float m12 = (1.f/3.f) * rho * ux + rho * ux * uy * uy + mneq.mneq120;
+		const float m13 = (1.f/3.f) * rho * uz + rho * uy * uy * uz + mneq.mneq021;
+		const float m14 = (1.f/3.f) * rho * ux + rho * ux * uz * uz + mneq.mneq102;
+		const float m15 = (1.f/3.f) * rho * uy + rho * uy * uz * uz + mneq.mneq012;
+		const float m16 = (1.f/9.f) * rho + (1.f/3.f) * rho * uy * uy + (1.f/3.f) * rho * uz * uz + rho * uy * uy * uz * uz + mneq.mneq022;
+		const float m17 = (1.f/9.f) * rho + (1.f/3.f) * rho * ux * ux + (1.f/3.f) * rho * uz * uz + rho * ux * ux * uz * uz + mneq.mneq202;
+		const float m18 = (1.f/9.f) * rho + (1.f/3.f) * rho * ux * ux + (1.f/3.f) * rho * uy * uy + rho * ux * ux * uy * uy + mneq.mneq220;
 		// Subtract Sm - S Mfk fk
 		const float s0 = m0 - smf0;
 		const float s1 = m1 - smf1;

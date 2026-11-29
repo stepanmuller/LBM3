@@ -1,20 +1,12 @@
 import numpy as np
 import sympy as sp
 
-def getLatex(f, normal, fk, fu, mfk, mfu, C, S, Sq, Q, Su, Qu, Srho, Qrho):
+def getLatex(f, normal, fk, fu, mfk, mfu, S):
 	printFkfu(normal, fk, fu)
 	printMatrix(mfk.tolist(), rf"\uuline{{M_{{fk}}}}")
 	printMatrix(mfu.tolist(), rf"\uuline{{M_{{fu}}}}")
 	printMatrix(S.tolist(), rf"\uuline{{S}}")
 	printMatrix((S*mfu).inv().tolist(), rf"\left( \uuline{{S}} \ \uuline{{M_{{fu}}}} \right)^{{-1}}")
-	
-	printMatrix(Sq.tolist(), rf"\uuline{{S_q}}")
-	printMatrix((Sq*C.T*Q).inv().tolist(), rf"\left( \uuline{{S_q}} \uuline{{C^T}} \uuline{{Q}} \right)^{{-1}}")
-	
-	printMatrix(Su.tolist(), rf"\uuline{{S_u}}")
-	printMatrix((Su*C.T*Qu).inv().tolist(), rf"\left( \uuline{{S_u}} \uuline{{C^T}} \uuline{{Q_u}} \right)^{{-1}}")
-	
-	printMatrix(Srho.tolist(), rf"\uuline{{S_{{\rho}}}}")
 
 def printFkfu(normal, fk, fu):
 	knownString = ", ".join(f"{d}" for d in fk)
