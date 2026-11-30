@@ -133,7 +133,7 @@ struct BCStruct { 	float dRho = 0.f; float ux = 0.f; float uy = 0.f; float uz = 
 					int wallID = -1; int openBCID = 0; bool useIBB = true;
 					bool dirichletU = false; bool dirichletRho = false; bool periodic = false;
 					bool nonReflective = true; float nonReflectiveBeta = 7.f; 
-					float collisionLimiter = 0.05f; float nuMultiplier = 1.f; };
+					float collisionLimiter = 0.01f; float nuMultiplier = 1.f; };
 					
 // MneqStruct holds non equillibrium corrections for more accurate MBBC. In case of an outlet they are extrapolated from interior.
 // Only moments that are actually used at least once in the MBBC loop are included in this struct
