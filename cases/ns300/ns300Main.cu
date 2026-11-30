@@ -1,14 +1,14 @@
 // very coarse
-//constexpr float RES_GLOBAL = 4.f; 
+constexpr float RES_GLOBAL = 4.f; 
+constexpr float uzInlet = 0.01f; 
+constexpr int GRID_LEVEL_COUNT = 3;
+constexpr int ITERATION_COUNT = 60000; 
+
+// coarse
+//constexpr float RES_GLOBAL = 3.f; 
 //constexpr float uzInlet = 0.01f; 
 //constexpr int GRID_LEVEL_COUNT = 3;
 //constexpr int ITERATION_COUNT = 60000; 
-
-// coarse
-constexpr float RES_GLOBAL = 4.f; 
-constexpr float uzInlet = 0.01f; 
-constexpr int GRID_LEVEL_COUNT = 4;
-constexpr int ITERATION_COUNT = 60000; 
 
 // medium
 //constexpr float RES_GLOBAL = 3.2f; 
@@ -17,10 +17,10 @@ constexpr int ITERATION_COUNT = 60000;
 //constexpr int ITERATION_COUNT = 80000;
 
 // fine
-//constexpr float RES_GLOBAL = 2.64f;
-//constexpr float uzInlet = 0.01f; 
-//constexpr int GRID_LEVEL_COUNT = 4;
-//constexpr int ITERATION_COUNT = 100000;
+// constexpr float RES_GLOBAL = 1.6f;
+// constexpr float uzInlet = 0.01f; 
+// constexpr int GRID_LEVEL_COUNT = 3;
+// constexpr int ITERATION_COUNT = 150000;
 
 // fine slow
 // constexpr float RES_GLOBAL = 2.64f;
@@ -69,26 +69,30 @@ __cuda_callable__ void getRefinementModifier( 	const int& iCell, const int& jCel
 	if ( Info.gridID == 0 )
 	{
 		refinementMarker = false;
-		if ( y <= 400.f && z <= 200.f ) refinementMarker = true;
+		if ( rz < 200.f && z < 160.f ) refinementMarker = true;
 	}
 	if ( Info.gridID == 1 )
 	{
 		refinementMarker = false;
-		if ( rz < 180.f && z < 150.f ) refinementMarker = true;
+		if ( rz < 170.f && z < 130.f ) refinementMarker = true;
 	}
-	if ( Info.gridID == 2 )
-	{
-		float zMin = -1.f;
-		float zMax = 124.f;
-		float rzMax = 164.f;
-		if ( z > 70.f ) rzMax = 127.f + ( 91.f - z);
-		if ( z > 91.f ) rzMax = 127.f;
-		float rzMin = 58.f;
-		if ( z > 68.f ) rzMin = 58.f + ( z - 68.f );
-
-		refinementMarker = false;
-		if ( rz > rzMin && rz < rzMax && z < zMax && z > zMin ) refinementMarker = true;
-	}
+	// refining really the blades only is commented out below
+	// the issue is with the interface being placed right on the moving shroud
+	// generates large torque error, because the interface doesnt conserve momentum 
+	// in the boundary layer which is totally under resolved
+	//if ( Info.gridID == 2 )
+	//{
+	//	float zMin = -1.f;
+	//	float zMax = 124.f;
+	//	float rzMax = 164.f;
+	//	if ( z > 70.f ) rzMax = 127.f + ( 91.f - z);
+	//	if ( z > 91.f ) rzMax = 127.f;
+	//	float rzMin = 58.f;
+	//	if ( z > 68.f ) rzMin = 58.f + ( z - 68.f );
+	//
+	//	refinementMarker = false;
+	//	if ( rz > rzMin && rz < rzMax && z < zMax && z > zMin ) refinementMarker = true;
+	//}
 }
 
 __cuda_callable__ void getInitialCondition( BCStruct &BC, const int& iCell, const int& jCell, const int& kCell, 
@@ -153,6 +157,7 @@ __cuda_callable__ void getLocalBC( 	BCStruct &BC, const int& iCell, const int& j
 		BC.uz = 0.f;
 	}
 	if ( kCell >= Info.cellCountZ-20 || jCell >= Info.cellCountY-20 ) BC.collisionLimiter = 0.f;
+	// if ( jCell >= Info.cellCountY-20 ) BC.nuMultiplier = 10.f;
 }
 
 #include "../../include/gridBuilderFunctions.h"
