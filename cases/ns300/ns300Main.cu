@@ -1,32 +1,22 @@
+constexpr float massFlowPhys = 50.f; //335.f;	// kg/s
+
 // very coarse
 constexpr float RES_GLOBAL = 4.f; 
-constexpr float uzInlet = 0.01f; 
+constexpr float uzInlet = 0.01f * ( massFlowPhys / 335.f ); 
 constexpr int GRID_LEVEL_COUNT = 3;
 constexpr int ITERATION_COUNT = 60000; 
 
 // coarse
-//constexpr float RES_GLOBAL = 3.f; 
-//constexpr float uzInlet = 0.01f; 
+//constexpr float RES_GLOBAL = 2.4f; 
+//constexpr float uzInlet = 0.01f * ( massFlowPhys / 335.f ); 
 //constexpr int GRID_LEVEL_COUNT = 3;
 //constexpr int ITERATION_COUNT = 60000; 
 
 // medium
-//constexpr float RES_GLOBAL = 3.2f; 
-//constexpr float uzInlet = 0.01f; 
+//constexpr float RES_GLOBAL = 1.6f; 
+//constexpr float uzInlet = 0.01f * ( massFlowPhys / 335.f ); 
 //constexpr int GRID_LEVEL_COUNT = 4;
-//constexpr int ITERATION_COUNT = 80000;
-
-// fine
-// constexpr float RES_GLOBAL = 1.6f;
-// constexpr float uzInlet = 0.01f; 
-// constexpr int GRID_LEVEL_COUNT = 3;
-// constexpr int ITERATION_COUNT = 150000;
-
-// fine slow
-// constexpr float RES_GLOBAL = 2.64f;
-// constexpr float uzInlet = 0.005f; // LBM inlet Mach setting. Note that the rotor blades travel about 5x faster than this value.	
-// constexpr int GRID_LEVEL_COUNT = 4;
-// constexpr int ITERATION_COUNT = 200000; 														
+//constexpr int ITERATION_COUNT = 80000;										
 
 constexpr int PLOTTER_PERIOD = 4000;
 
@@ -39,7 +29,6 @@ constexpr bool TRACK_OPEN_BOUNDARIES = true;
 constexpr float RHO_PHYS = 997.0f;	// kg/m3 water
 constexpr float NU_PHYS = 1e-6;		// m2/s water
 
-constexpr float massFlowPhys = 335.f;														// kg/s
 constexpr float RInlet = 150.f;																// mm
 constexpr float inletAreamm2 = 3.14159f * RInlet * RInlet;									// mm2
 constexpr float uzInletPhys = massFlowPhys / ( RHO_PHYS * ( inletAreamm2 / 1000000.f) );	// m/s
@@ -231,6 +220,10 @@ int main(int argc, char **argv)
 	
 	plotGrids( 0, grids );
 	
+	TNL::Timer totalTimer;
+	totalTimer.reset();
+	totalTimer.start();
+	
 	TNL::Timer lapTimer;
 	lapTimer.reset();
 	lapTimer.start();
@@ -269,6 +262,10 @@ int main(int argc, char **argv)
 			lapTimer.start();
 		}
 	}
+	
+	totalTimer.stop();
+	const auto totalMinutes = static_cast<long long>(totalTimer.getRealTime() / 60.0);
+	std::cout << "It all took: " << totalMinutes / 60 << " h "  << totalMinutes % 60 << " min" << std::endl;
 	
 	return EXIT_SUCCESS;
 }
