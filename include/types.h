@@ -228,8 +228,7 @@ struct RotorViewStruct{ RotorInfoStruct Info;
 						
 using RotorViewsType = std::vector<RotorViewStruct, TNL::Allocators::CudaManaged<RotorViewStruct>>;	
 
-struct OpenBCArrayStruct{ int openBCID = 0; int openBCCount = 0; int trackFlowCount = 0; 
-							IntArrayType indexArray; IntArrayType sourceArray;
+struct OpenBCArrayStruct{ int openBCID = 0; int openBCCount = 0; int trackFlowCount = 0; IntArrayType indexArray; 
 							FloatArrayType dRhoRefArray; FloatArrayType uNormalRefArray; 
 							FloatArrayType dRhoCumulativeArray; FloatArrayType uNormalCumulativeArray; };
 							
