@@ -135,14 +135,6 @@ struct BCStruct { 	float dRho = 0.f; float ux = 0.f; float uy = 0.f; float uz = 
 					bool nonReflective = true; float nonReflectiveBeta = 7.f; 
 					float collisionLimiter = 0.01f; float nuMultiplier = 1.f; };
 					
-// MneqStruct holds non equillibrium corrections for more accurate MBBC. In case of an outlet they are extrapolated from interior.
-// Only moments that are actually used at least once in the MBBC loop are included in this struct
-struct MneqStruct {	float mneq200 = 0.f; float mneq020 = 0.f; float mneq002 = 0.f;
-					float mneq011 = 0.f; float mneq101 = 0.f; float mneq110 = 0.f; 
-					float mneq210 = 0.f; float mneq201 = 0.f; float mneq120 = 0.f;
-					float mneq021 = 0.f; float mneq102 = 0.f; float mneq012 = 0.f;
-					float mneq022 = 0.f; float mneq202 = 0.f; float mneq220 = 0.f; };
-					
 // IJK holds cell indexes on X, Y, Z axes within the Grid that owns it
 struct IJKArrayStructCPU; // just declaring first
 struct IJKArrayStruct { IntArrayType iArray; IntArrayType jArray; IntArrayType kArray; 
