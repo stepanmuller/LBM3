@@ -1,10 +1,10 @@
-constexpr float massFlowPhys = 50.f; //335.f;	// kg/s
+constexpr float massFlowPhys = 335.f; // 50.f; // 200.f; // 335.f; // 450.f; // kg/s
 
 // very coarse
-constexpr float RES_GLOBAL = 4.f; 
-constexpr float uzInlet = 0.01f * ( massFlowPhys / 335.f ); 
-constexpr int GRID_LEVEL_COUNT = 3;
-constexpr int ITERATION_COUNT = 60000; 
+// constexpr float RES_GLOBAL = 4.f; 
+// constexpr float uzInlet = 0.01f * ( massFlowPhys / 335.f ); 
+// constexpr int GRID_LEVEL_COUNT = 3;
+// constexpr int ITERATION_COUNT = 60000; 
 
 // coarse
 //constexpr float RES_GLOBAL = 2.4f; 
@@ -13,12 +13,12 @@ constexpr int ITERATION_COUNT = 60000;
 //constexpr int ITERATION_COUNT = 60000; 
 
 // medium
-//constexpr float RES_GLOBAL = 1.6f; 
-//constexpr float uzInlet = 0.01f * ( massFlowPhys / 335.f ); 
-//constexpr int GRID_LEVEL_COUNT = 4;
-//constexpr int ITERATION_COUNT = 80000;										
+constexpr float RES_GLOBAL = 1.6f; 
+constexpr float uzInlet = 0.01f * ( massFlowPhys / 335.f ); 
+constexpr int GRID_LEVEL_COUNT = 3;
+constexpr int ITERATION_COUNT = 150000;										
 
-constexpr int PLOTTER_PERIOD = 4000;
+constexpr int PLOTTER_PERIOD = 10000;
 
 constexpr int WALL_REFINEMENT_COUNT = 3;
 constexpr int TRACKER_PERIOD = 1;
