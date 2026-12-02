@@ -1,4 +1,4 @@
-constexpr float massFlowPhys = 335.f; // 50.f; // 200.f; // 335.f; // 450.f; // kg/s
+constexpr float massFlowPhys = 450.f; // 50.f; // 200.f; // 335.f; // 450.f; // kg/s
 
 // very coarse
 // constexpr float RES_GLOBAL = 4.f; 
@@ -153,6 +153,7 @@ __cuda_callable__ void getLocalBC( 	BCStruct &BC, const int& iCell, const int& j
 #include "../../include/updateGrid.h"
 #include "../../include/trackerFunctions.h"
 #include "../../include/plotter/exportSectionCutPlot.h"
+#include "../../include/plotter/exportToiletPaperPlot.h"
 #include "../../include/plotter/plotTracker.h"
 
 void plotGrids( const int &iterationsFinished, std::vector<GridStruct>& grids )
@@ -164,7 +165,7 @@ void plotGrids( const int &iterationsFinished, std::vector<GridStruct>& grids )
 	// Detail
 	if ( GRID_LEVEL_COUNT >= 3 )
 	{
-		exportSectionCutPlotZY( grids, grids[2].Info.Bounds, xCut, iterationsFinished + 1 );
+		exportSectionCutPlotZY( grids, grids[1].Info.Bounds, xCut, iterationsFinished + 1 );
 		if (system("python3 ../../include/plotter/plotGridsFull.py") != 0) {}
 	}
 	// XY section cut shows the rotor and the outlet pipe
@@ -174,15 +175,24 @@ void plotGrids( const int &iterationsFinished, std::vector<GridStruct>& grids )
 	// Detail
 	if ( GRID_LEVEL_COUNT >= 3 )
 	{
-		exportSectionCutPlotXY( grids, grids[2].Info.Bounds, zCut, iterationsFinished + 3 );
+		exportSectionCutPlotXY( grids, grids[1].Info.Bounds, zCut, iterationsFinished + 3 );
 		if (system("python3 ../../include/plotter/plotGridsFull.py") != 0) {}
 	}
 	// Detail in rotor frame
 	if ( GRID_LEVEL_COUNT >= 3 )
 	{
-		exportSectionCutPlotXY( grids, grids[2].Info.Bounds, grids[GRID_LEVEL_COUNT-1].rotors[0].Info, zCut, iterationsFinished + 4 );
+		exportSectionCutPlotXY( grids, grids[1].Info.Bounds, grids[GRID_LEVEL_COUNT-1].rotors[0].Info, zCut, iterationsFinished + 4 );
 		if (system("python3 ../../include/plotter/plotGridsFull.py") != 0) {}
 	}
+	
+	// Toilet paper projection
+	const float rz = 160.f;
+	toiletPaperPlotZ(grids, grids[1].Info.Bounds, rz, iterationsFinished + 5);
+	if (system("python3 ../../include/plotter/plotGridsFull.py") != 0) {}
+	// Toilet paper projection in rotor frame
+	toiletPaperPlotZ(grids, grids[1].Info.Bounds, grids[GRID_LEVEL_COUNT-1].rotors[0].Info, rz, iterationsFinished + 6 );
+	if (system("python3 ../../include/plotter/plotGridsFull.py") != 0) {}
+
 	std::cout << std::endl;
 }
 
@@ -265,7 +275,7 @@ int main(int argc, char **argv)
 	
 	totalTimer.stop();
 	const auto totalMinutes = static_cast<long long>(totalTimer.getRealTime() / 60.0);
-	std::cout << "It all took: " << totalMinutes / 60 << " h "  << totalMinutes % 60 << " min" << std::endl;
+	std::cout << "This took: " << totalMinutes / 60 << " h "  << totalMinutes % 60 << " min" << std::endl;
 	
 	return EXIT_SUCCESS;
 }

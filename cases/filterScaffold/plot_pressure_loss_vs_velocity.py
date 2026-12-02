@@ -27,8 +27,8 @@ markerTypes.append("x")
 markerColors.append("orange")
 
 # FINE RES 0.175/4
-xLists.append([0.05305])  # Fill with v_inlet_phys values [m/s].
-yLists.append([2.8372])  # Fill with corresponding pressure losses [Pa].
+xLists.append([0.05305, 16*0.05305, 32*0.05305])  # Fill with v_inlet_phys values [m/s].
+yLists.append([2.8372, 74.338, 173.58])  # Fill with corresponding pressure losses [Pa].
 labels.append("Res 0.04375mm")
 markerTypes.append("x")
 markerColors.append("purple")
