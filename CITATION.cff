@@ -1,0 +1,10 @@
+cff-version: 1.2.0
+message: "If you use LBM3 in your research, please cite the software as shown below."
+type: software
+title: "LBM3"
+authors:
+  - family-names: "Müller"
+    given-names: "Štěpán"
+url: "https://github.com/stepanmuller/LBM3"
+repository-code: "https://github.com/stepanmuller/LBM3"
+abstract: "LBM3 is a lattice Boltzmann solver built on the Template Numerical Library (TNL)."

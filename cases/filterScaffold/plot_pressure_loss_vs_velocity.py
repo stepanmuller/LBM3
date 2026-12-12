@@ -40,6 +40,13 @@ labels.append("Res 0.175mm IBB, 8x longer time")
 markerTypes.append("X")
 markerColors.append("teal")
 
+# COARSE RES 0.175
+xLists.append([32*0.05305])  # Fill with v_inlet_phys values [m/s].
+yLists.append([298.53])  # Fill with corresponding pressure losses [Pa].
+labels.append("Res 0.175mm IBB, 100x longer time")
+markerTypes.append("+")
+markerColors.append("teal")
+
 # MEDIUM RES 0.175/2
 xLists.append([0.05305, 2*0.05305, 4*0.05305, 8*0.05305, 16*0.05305, 32*0.05305])  # Fill with v_inlet_phys values [m/s].
 yLists.append([2.7692, 5.9884, 13.697, 32.046, 75.363, 179.13])  # Fill with corresponding pressure losses [Pa].

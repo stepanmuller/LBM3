@@ -9,6 +9,7 @@
 
 # 4. Un-ignore specific extensionless files
 !Makefile
+!LICENSE
 
 # 5. reignore compiled files (because Step 3 just let them back in)
 

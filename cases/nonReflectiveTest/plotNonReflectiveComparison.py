@@ -9,22 +9,16 @@ import numpy as np
 # Corresponding entries describe the same case.
 fileList = [
     "dirichlet.txt",
-    "impedance2e-5.txt",
-    "impedance2e-6.txt",
-    "impedance2e-7.txt",
     "characteristic.txt",
 ]
 
 labelList = [
     "Strict Dirichlet baseline",
-    r"Impedance, $\delta\rho_{\mathrm{tol}}=2 \cdot 10^{-5}$",
-    r"Impedance, $\delta\rho_{\mathrm{tol}}=2 \cdot 10^{-6}$",
-    r"Impedance, $\delta\rho_{\mathrm{tol}}=2 \cdot 10^{-7}$",
-    "Characteristic",  
+    "Characteristic",
 ]
 
-colorList = ["black", "red", "orange", "purple", "teal"]
-lineStyleList = ["solid", "dashed", "dashed", "dashed", "dashdot"]
+colorList = ["black", "purple"]
+lineStyleList = ["solid", "dashdot"]
 
 # Detail-plot Y limits: (minimum, maximum).
 detailYLimits = {
@@ -35,9 +29,6 @@ detailYLimits = {
 
 excludeFromDetailList = [
     True,  # Strict Dirichlet baseline
-    True,  # Impedance 1e-5
-    False,  # Impedance 1e-6
-    True,  # Impedance 1e-7
     False,  # Characteristic
 ]
 
