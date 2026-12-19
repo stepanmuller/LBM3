@@ -232,15 +232,15 @@ yColorList.append("red")
 yStyleList.append("X") 
 """
 
-yLegendList.append("LBM3 K17 coarse, D/res = 410, limiter 0.01")
+yLegendList.append("LBM3 K17 coarse, D/res = 410, limiter 0.01, 5.3GB, RTX 5090 4h 17min")
 xList.append(np.array([100000, 1140000]))
 yList.append(np.array([0.47734, 0.48781]))
 yColorList.append("Red")
 yStyleList.append("o") 
 
-yLegendList.append("LBM3 K17 coarse, D/res = 410, limiter 0.1")
-xList.append(np.array([1140000]))
-yList.append(np.array([0.18275]))
+yLegendList.append("LBM3 K17 coarse, D/res = 410, limiter 0.1, 5.3GB, RTX 5090 4h 17min")
+xList.append(np.array([100000, 1140000]))
+yList.append(np.array([0.49199, 0.18275]))
 yColorList.append("Green")
 yStyleList.append("o") 
 

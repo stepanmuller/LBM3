@@ -4,7 +4,13 @@
 // accurate diffusion Part II: application to flow around a sphere at drag crisis
 // 2017
 
-constexpr float reynoldsNumber = 1140000.f;
+// Geier does not list limiter settings
+// setting collision limiter to >= 1 leads to a crash
+// however leaving default 0.01 in the collision limiter entirely fails to capture the drag crisis on the coarse level
+
+constexpr float LIMITER = 0.1f;
+
+constexpr float reynoldsNumber = 100000.f; //1140000.f;
 
 // Geier 2017 coarse settings
 constexpr int cellsPerSphereDiameter = 410;
@@ -21,7 +27,7 @@ constexpr int ITERATION_COUNT = 60000;
 //constexpr float uxInlet = 0.01f; 
 //constexpr int ITERATION_COUNT = 90000;
 
-constexpr int PLOTTER_PERIOD = 2000;
+constexpr int PLOTTER_PERIOD = 5000;
 
 // End of case settings. Nothing below needs to be modified.
 
@@ -136,9 +142,7 @@ __cuda_callable__ void getOpenBC( 	BCStruct &BC, const int& iCell, const int& jC
 __cuda_callable__ void getLocalBC( 	BCStruct &BC, const int& iCell, const int& jCell, const int& kCell, 
 									const InfoStruct& Info )
 {
-	// setting collision limiter to 1 or 100 leads to a crash
-	// however leaving default 0.01 in the collision limiter entirely fails to capture the drag crisis on the coarse level
-	BC.collisionLimiter = 0.1f; // try increasing collision limiter from 0.01 to 0.1
+	BC.collisionLimiter = LIMITER; 
 	if ( BC.wallID == 0 ) 
 	{
 		BC.ux = 0.f;
@@ -198,6 +202,10 @@ int main(int argc, char **argv)
 	
 	plotGrids( 0, grids );
 	
+	TNL::Timer totalTimer;
+	totalTimer.reset();
+	totalTimer.start();
+	
 	TNL::Timer lapTimer;
 	lapTimer.reset();
 	lapTimer.start();
@@ -231,6 +239,10 @@ int main(int argc, char **argv)
 			lapTimer.start();
 		}
 	}
+	
+	totalTimer.stop();
+	const auto totalMinutes = static_cast<long long>(totalTimer.getRealTime() / 60.0);
+	std::cout << "This took: " << totalMinutes / 60 << " h "  << totalMinutes % 60 << " min" << std::endl;
 	
 	return EXIT_SUCCESS;
 }
