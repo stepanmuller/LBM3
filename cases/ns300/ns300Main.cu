@@ -7,16 +7,16 @@ constexpr float massFlowPhys = 450.f; // 50.f; // 200.f; // 335.f; // 450.f; // 
 // constexpr int ITERATION_COUNT = 60000; 
 
 // coarse
-//constexpr float RES_GLOBAL = 2.4f; 
-//constexpr float uzInlet = 0.01f * ( massFlowPhys / 335.f ); 
-//constexpr int GRID_LEVEL_COUNT = 3;
-//constexpr int ITERATION_COUNT = 60000; 
-
-// medium
-constexpr float RES_GLOBAL = 1.6f; 
+constexpr float RES_GLOBAL = 2.4f; 
 constexpr float uzInlet = 0.01f * ( massFlowPhys / 335.f ); 
 constexpr int GRID_LEVEL_COUNT = 3;
-constexpr int ITERATION_COUNT = 150000;										
+constexpr int ITERATION_COUNT = 60000; 
+
+// medium
+// constexpr float RES_GLOBAL = 1.6f; 
+// constexpr float uzInlet = 0.01f * ( massFlowPhys / 335.f ); 
+// constexpr int GRID_LEVEL_COUNT = 3;
+// constexpr int ITERATION_COUNT = 150000;										
 
 constexpr int PLOTTER_PERIOD = 10000;
 

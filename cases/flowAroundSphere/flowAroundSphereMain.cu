@@ -8,9 +8,9 @@
 // setting collision limiter to >= 1 leads to a crash
 // however leaving default 0.01 in the collision limiter entirely fails to capture the drag crisis on the coarse level
 
-constexpr float LIMITER = 0.1f;
+constexpr float LIMITER = 0.05f;
 
-constexpr float reynoldsNumber = 100000.f; //1140000.f;
+constexpr float reynoldsNumber = 1140000.f; // 100000.f; //1140000.f;
 
 // Geier 2017 coarse settings
 constexpr int cellsPerSphereDiameter = 410;
