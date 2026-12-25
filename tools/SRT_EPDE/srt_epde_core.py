@@ -1,12 +1,11 @@
-R = 5
+R = 3
 
-from sympy import S, Symbol, binomial, factorial
+from sympy import S, Symbol, binomial, factorial, cancel
 from sympy.tensor.tensor import TensorHead, TensorIndex, TensorIndexType, TensorSymmetry
 from sympy import Add, Mul, sympify
 from sympy.tensor.tensor import Tensor, TensAdd, TensMul, TensExpr
 from sympy.tensor.tensor import canon_bp
 import evaluate_feq_sum as equilibrium_moments
-import copy
 
 space = TensorIndexType("Space", dim=3, metric_symmetry=1)
 c = TensorHead("c", [space])
@@ -26,10 +25,15 @@ tau = Symbol("tau")
 # Its coordinate dependence is implicit; derivatives remain unevaluated.
 f = []
 feq = []
-rho = []
-u = []
-momentum = []
-rho_uu = []
+rho_part = []
+rho_u_part = []
+rho_uu_part = []
+
+# Full macroscopic quantities, used after summing the expansion orders.
+rho = Symbol("rho")
+rho_u = TensorHead("rho_u", [space])
+rho_uu = TensorHead("rho_uu", [space, space],
+	TensorSymmetry.fully_symmetric(2))
 
 # LHSCoefficients[p] will contain everything multiplying epsilon**p.
 LHSCoefficients = []
@@ -37,11 +41,10 @@ LHSCoefficients = []
 for p in range(R + 1):
 	f.append(Symbol("f_" + str(p)))
 	feq.append(Symbol("feq_" + str(p)))
-	rho.append(Symbol("rho_" + str(p)))
-	u.append(TensorHead("u_" + str(p), [space]))
-	momentum.append(TensorHead("rho_u_" + str(p), [space]))
-	# rho_uu[p](j, k) represents the whole coefficient (rho u_j u_k)^(p).
-	rho_uu.append(TensorHead("rho_uu_" + str(p), [space, space],
+	rho_part.append(Symbol("rho_" + str(p)))
+	rho_u_part.append(TensorHead("rho_u_" + str(p), [space]))
+	# rho_uu_part[p](j, k) represents the whole coefficient (rho u_j u_k)^(p).
+	rho_uu_part.append(TensorHead("rho_uu_" + str(p), [space, space],
 		TensorSymmetry.fully_symmetric(2)))
 	LHSCoefficients.append(S.Zero)
 
@@ -185,12 +188,12 @@ def processEquation(equation):
 		
 		# If this term contains zero c factors, convert to density
 		if len(velocity_indices) == 0:
-			replacement = rho[order]
+			replacement = rho_part[order]
 			
 		# If this term contains one c factor, convert to momentum
 		if len(velocity_indices) == 1:
 			j = velocity_indices[0]
-			replacement = momentum[order](j)
+			replacement = rho_u_part[order](j)
 		
 		# If this term contains multiple c factors, substitute f.
 		if len(velocity_indices) > 1:
@@ -247,14 +250,14 @@ def equilibrium_coefficient(expression, order):
 			raise ValueError("Each equilibrium moment term must contain one density factor.")
 
 		if len(velocity_indices) == 0:
-			replacement = rho[order]
+			replacement = rho_part[order]
 		elif len(velocity_indices) == 1:
 			j = velocity_indices[0]
-			replacement = momentum[order](j)
+			replacement = rho_u_part[order](j)
 		elif len(velocity_indices) == 2:
 			j = velocity_indices[0]
 			k = velocity_indices[1]
-			replacement = rho_uu[order](j, k)
+			replacement = rho_uu_part[order](j, k)
 		else:
 			raise ValueError("The quadratic equilibrium has at most two velocity factors.")
 
@@ -355,8 +358,140 @@ for r in range(R+1):
 	print(momentumEquationsProcessed[r])
 	print()
 	
-def print_latex(equation):
-    """Print a processed macroscopic expression as an equation equal to zero."""
+# STEP 6: Sum the equations and restore full macroscopic quantities.
+def sum_orders(equations):
+    """Combine orders 0 through len(equations)-1 into full fields.
+
+    The returned expression equals O(epsilon**len(equations)).
+    Derivative markers and the products rho*u and rho*u*u stay intact.
+    """
+    maximum_order = len(equations) - 1
+    if maximum_order < 0:
+        raise ValueError("Provide the equations starting from order zero.")
+
+    # Multiply each equation by its power of epsilon, then sum.
+    weighted_equation = S.Zero
+    for r in range(len(equations)):
+        weighted_equation = weighted_equation + epsilon**r * equations[r]
+    weighted_equation = canon_bp(weighted_equation.expand())
+
+    if isinstance(weighted_equation, (Add, TensAdd)):
+        terms = weighted_equation.args
+    else:
+        terms = [weighted_equation]
+
+    # Each group holds one derivative expression and its expansion parts.
+    # For example: epsilon**2 * Dt * (rho_part[0] + epsilon*rho_part[1]).
+    groups = {}
+    for term in terms:
+        if term == 0:
+            continue
+
+        if isinstance(term, TensExpr):
+            term = term.doit()
+            scalar = term.coeff
+            indices = term.get_indices()
+            heads = term.components
+        else:
+            scalar = term
+            indices = []
+            heads = []
+
+        # Replace a momentum or momentum-flux part by its full tensor.
+        # Keep its order separately; preserve every index and contraction.
+        tensor_factors = []
+        tensor_order = None
+        position = 0
+        for head in heads:
+            slots = indices[position:position + head.rank]
+            position = position + head.rank
+
+            if head in rho_u_part or head in rho_uu_part:
+                if tensor_order is not None:
+                    raise ValueError("Expected one macroscopic quantity per term.")
+                if head in rho_u_part:
+                    tensor_order = rho_u_part.index(head)
+                    head = rho_u
+                else:
+                    tensor_order = rho_uu_part.index(head)
+                    head = rho_uu
+            else:
+                name = str(head.name)
+                is_delta = head == space.metric or (name.startswith("delta") and name[5:].isdigit())
+                if head != Dx and not is_delta:
+                    raise ValueError("Unexpected tensor in Step 6: " + name)
+
+            tensor_factors.append(head(*slots))
+
+        # SymPy can put several density parts or epsilon powers into one
+        # scalar coefficient. Treat each of those terms separately.
+        for scalar_term in Add.make_args(scalar.expand()):
+            powers = scalar_term.as_powers_dict()
+            total_order = int(powers.get(epsilon, 0))
+            time_count = int(powers.get(Dt, 0))
+            coefficient = scalar_term / (epsilon**total_order * Dt**time_count)
+            part_order = tensor_order
+            density_factor = S.One
+
+            for order in range(len(rho_part)):
+                if coefficient.has(rho_part[order]):
+                    if part_order is not None or coefficient.as_powers_dict().get(rho_part[order]) != 1:
+                        raise ValueError("Expected one macroscopic quantity per term.")
+                    part_order = order
+                    density_factor = rho
+                    coefficient = coefficient / rho_part[order]
+
+            if part_order is None:
+                raise ValueError("No expansion part found in this term.")
+            if not coefficient.free_symbols <= {tau}:
+                raise ValueError("Expected a constant coefficient depending only on tau.")
+
+            # Remove the part's own epsilon power. The remaining power
+            # multiplies the full quantity after recombination.
+            outside_order = total_order - part_order
+            if outside_order < 0 or total_order > maximum_order:
+                raise ValueError("An expansion part has an inconsistent epsilon order.")
+
+            full_term = TensMul(Dt**time_count, density_factor, *tensor_factors)
+            full_term = canon_bp(full_term.expand())
+            key = (outside_order, full_term)
+            if key not in groups:
+                groups[key] = [S.Zero] * (maximum_order - outside_order + 1)
+            groups[key][part_order] = groups[key][part_order] + coefficient
+
+    # epsilon**p * sum(epsilon**r * field_part[r], r=0,...,R-p)
+    # becomes epsilon**p * field, with a remainder O(epsilon**(R+1)).
+    # Check every required partner before making this replacement.
+    restored_terms = []
+    for key in groups:
+        outside_order, full_term = key
+        coefficients = groups[key]
+        common_coefficient = cancel(coefficients[0])
+        for order in range(1, len(coefficients)):
+            if cancel(coefficients[order] - common_coefficient) != 0:
+                raise ValueError(
+                    "Cannot restore " + str(full_term)
+                    + ": expansion parts do not match at order " + str(order)
+                    + " with outside epsilon power " + str(outside_order) + "."
+                )
+        restored_terms.append(epsilon**outside_order * common_coefficient * full_term)
+
+    return canon_bp(TensAdd(*restored_terms).expand())
+
+
+print("Step 6: Summing the equations and restoring full macroscopic quantities...")
+continuityEquation = sum_orders(continuityEquationsProcessed)
+momentumEquation = sum_orders(momentumEquationsProcessed)
+print("Step 6 finished. The omitted terms are O(epsilon**" + str(R + 1) + ").")
+print()
+
+
+def print_latex(equation, remainder_order=None):
+    """Print expansion parts or full fields in the same equation format.
+
+    Pass remainder_order=R+1 for the equations restored in Step 6.
+    Without this argument, the right side is zero as in Steps 1-5.
+    """
     from sympy import expand, latex
 
     equation = canon_bp(sympify(equation).expand())
@@ -418,13 +553,18 @@ def print_latex(equation):
 
                 if tensor_field is not None:
                     raise ValueError("Expected only one macroscopic field per term.")
-                if head in momentum:
-                    order = momentum.index(head)
+                if head in rho_u_part:
+                    order = rho_u_part.index(head)
                     tensor_field = r"\left(\rho u_{" + letters[0] + r"}\right)^{(" + str(order) + ")}"
-                elif head in rho_uu:
-                    order = rho_uu.index(head)
+                elif head in rho_uu_part:
+                    order = rho_uu_part.index(head)
                     tensor_field = (r"\left(\rho u_{" + letters[0] + "} u_{" + letters[1]
                                     + r"}\right)^{(" + str(order) + ")}")
+                elif head == rho_u:
+                    tensor_field = r"\left(\rho u_{" + letters[0] + r"}\right)"
+                elif head == rho_uu:
+                    tensor_field = (r"\left(\rho u_{" + letters[0] + "} u_{" + letters[1]
+                                    + r"}\right)")
                 else:
                     raise ValueError("Unexpected tensor in the processed equation: " + name)
         else:
@@ -437,12 +577,18 @@ def print_latex(equation):
             coefficient = scalar_term / Dt**time_count
             field = tensor_field
 
-            for order in range(len(rho)):
-                if coefficient.has(rho[order]):
-                    if field is not None or coefficient.as_powers_dict().get(rho[order]) != 1:
+            for order in range(len(rho_part)):
+                if coefficient.has(rho_part[order]):
+                    if field is not None or coefficient.as_powers_dict().get(rho_part[order]) != 1:
                         raise ValueError("Expected only one macroscopic field per term.")
                     field = r"\rho^{(" + str(order) + ")}"
-                    coefficient = coefficient / rho[order]
+                    coefficient = coefficient / rho_part[order]
+
+            if coefficient.has(rho):
+                if field is not None or coefficient.as_powers_dict().get(rho) != 1:
+                    raise ValueError("Expected only one macroscopic field per term.")
+                field = r"\rho"
+                coefficient = coefficient / rho
 
             if field is None:
                 raise ValueError("No macroscopic field found in this term.")
@@ -511,7 +657,10 @@ def print_latex(equation):
 
     if first_group:
         print("0")
-    print("= 0")
+    if remainder_order is None:
+        print("= 0")
+    else:
+        print(r"= \mathcal{O}(\epsilon^{" + str(remainder_order) + "})")
     print(r"\end{gathered}")
     print(r"\end{equation}")
 	
@@ -524,5 +673,13 @@ for r in range(min(R, 3) + 1):
     print("% Momentum equation, r =", r)
     print_latex(momentumEquationsProcessed[r])
     print()
+
+print("% Combined continuity equation (Step 6), R =", R)
+print_latex(continuityEquation, remainder_order=R+1)
+print()
+
+print("% Combined momentum equation (Step 6), R =", R)
+print_latex(momentumEquation, remainder_order=R+1)
+print()
 	
 	
