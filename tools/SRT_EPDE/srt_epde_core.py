@@ -1,4 +1,4 @@
-"""SRT EPDE, Steps 1--7, with derivatives that retain their arguments.
+"""SRT EPDE, Steps 1--9, with derivatives that retain their arguments.
 
 Run this file beside evaluate_feq_sum.py and d3q27_lattice_sums.py.
 Change R below to select the expansion order. Importing the file defines
@@ -7,7 +7,10 @@ the functions without running the derivation; run_epde() performs it.
 Derivative(expression, time_count=1, spatial_indices=[-j]) represents
 partial_t partial_j(expression). Products inside it remain products.
 expand_derivatives(expression) explicitly applies linearity and Leibniz.
-No time-elimination rules (Step 8) are imposed here.
+Step 8 eliminates additional time derivatives using the physical equations.
+It keeps spatial products scoped and makes no density-scaling assumption.
+Step 9 substitutes density using pressure in each equation independently.
+Products remain scoped, and pressure time derivatives are retained.
 """
 
 R = 3
@@ -47,6 +50,7 @@ rho_uu_physical = TensorHead("rho_uu_physical", [space, space],
                              TensorSymmetry.fully_symmetric(2))
 # Available for later nonlinear manipulations; Steps 1--7 keep rho*u together.
 u_physical = TensorHead("u_physical", [space])
+p = Symbol("p")                  # physical pressure, zero at rho = rho_reference
 
 # Only declared constants are pulled through derivatives. An unknown Symbol
 # is treated as a field, rather than silently assumed spatially constant.
@@ -60,6 +64,9 @@ def canonical(expression):
     """Collect tensor terms, rename dummies, and contract ordinary deltas."""
     expression = sympify(expression).expand()
     if isinstance(expression, TensExpr):
+        # Refresh native tensor caches as well (notably after serialization).
+        expression = expression.doit()
+    if isinstance(expression, TensExpr):
         expression = expression.contract_metric(space.metric)
     return canon_bp(expression)
 
@@ -67,6 +74,8 @@ def canonical(expression):
 def terms_of(expression):
     """Separate tensor sums and also sums in scalar tensor coefficients."""
     expression = sympify(expression).expand()
+    if isinstance(expression, TensExpr):
+        expression = expression.doit()
     terms = expression.args if isinstance(expression, (Add, TensAdd)) else [expression]
     result = []
     for term in terms:
@@ -88,7 +97,10 @@ def factors_of(term):
         indices = term.get_indices()
         position = 0
         for head in term.components:
-            factors.append(head(*indices[position:position + head.rank]))
+            # Keep the complete product's index names. head(*slots) calls
+            # doit() and could rename a contraction within this factor alone,
+            # before its relation to the surrounding factors is reconstructed.
+            factors.append(Tensor(head, indices[position:position + head.rank]))
             position += head.rank
         return factors
     return list(Mul.make_args(term))
@@ -166,6 +178,15 @@ class DerivativeHead(TensorHead):
         return Basic.__new__(cls, Symbol(str(name)), Tuple(*index_types),
                              symmetry, sympify(comm), sympify(argument),
                              sympify(time_count), sympify(argument_rank))
+
+    def _xreplace(self, rule):
+        # A tensor's actual index slots may be renamed by SymPy. The stored
+        # argument template has its own bound indices and must not be renamed
+        # along with those slots. Replace whole heads only; field changes go
+        # through replace_fields(), which explicitly rebuilds the template.
+        if self in rule:
+            return rule[self], True
+        return self, False
 
     @property
     def argument(self):
@@ -620,6 +641,287 @@ def convert_to_physical(equation, equation_type):
 
 
 # ---------------------------------------------------------------------------
+# Step 8: eliminate additional time derivatives, keeping spatial scope.
+# ---------------------------------------------------------------------------
+def epsilon_power(term):
+    """The explicit epsilon power of one expanded scalar/tensor term."""
+    scalar = term.coeff if isinstance(term, TensExpr) else term
+    power = scalar.as_powers_dict().get(epsilon, S.Zero)
+    if not sympify(power).is_Integer:
+        raise ValueError("Expected an integer power of epsilon.")
+    if cancel(scalar / epsilon**power).has(epsilon):
+        raise ValueError("Expand the scalar coefficient into epsilon powers first.")
+    return int(power)
+
+
+def truncate_epsilon(expression, remainder_order):
+    """Keep powers strictly below the remainder, including negative powers.
+
+    As in Step 7, discarded fields and their derivatives are understood to
+    remain bounded in the smooth asymptotic expansion. This operation does
+    not impose rho = constant + O(epsilon**2).
+    """
+    kept = []
+    for term in terms_of(expression):
+        if epsilon_power(term) < remainder_order:
+            kept.append(term)
+    return canonical(TensAdd(*kept))
+
+
+def count_terms(expression):
+    """Count additive terms with scalar coefficients collected.
+
+    A coefficient such as (nu + epsilon**2*nu**2) counts as one coefficient.
+    Products inside scoped derivatives are not expanded for this count.
+    """
+    expression = canonical(expression)
+    if isinstance(expression, (Add, TensAdd)):
+        return len(expression.args)
+    return int(expression != 0)
+
+
+def count_time_derivatives(expression):
+    """Count temporal derivative operations, also inside derivative scopes."""
+    total = 0
+    terms = expression.args if isinstance(expression, (Add, TensAdd)) else [expression]
+    for term in terms:
+        for factor in factors_of(term):
+            if isinstance(factor, Tensor) and isinstance(factor.component, DerivativeHead):
+                argument, times, indices = derivative_parts(factor)
+                total += times + count_time_derivatives(argument)
+    return total
+
+
+def rename_free_index(expression, old, new):
+    """Rename an equation's free index without capturing its dummy indices."""
+    terms = []
+    for term in terms_of(expression):
+        terms.append(product_of(_fresh_factors(term, [new], [(old, new)])))
+    return canonical(TensAdd(*terms))
+
+
+def eliminate_time_derivatives(continuity, momentum, continuity_remainder,
+                               momentum_remainder, max_passes=20, verbose=False):
+    """Remove all but the main time derivatives using the Step 7 equations.
+
+    Each pass uses the ORIGINAL Step 7 prescriptions. New temporal
+    derivatives are handled on the next pass. Terms already in the remainder
+    are dropped and each source equation's precision is checked before use.
+    This is formal order reduction, not an exact solution of the untruncated
+    higher-time-derivative PDE.
+
+    Spatial product rules remain unevaluated. A time derivative of rho*u_j*u_k
+    uses the exact identity from the text. Higher time derivatives of products
+    use the temporal product rule. The velocity rule requires nonzero density.
+    """
+    free = momentum.get_free_indices() if isinstance(momentum, TensExpr) else []
+    if len(free) != 1:
+        raise ValueError("The momentum equation must have one free index.")
+    momentum_index = free[0]
+    main_continuity = Derivative(rho_physical, 1)
+    main_momentum = Derivative(rho_u_physical(momentum_index), 1)
+
+    def main_coefficient(expression, main):
+        coefficient = S.Zero
+        for term in terms_of(expression):
+            if isinstance(term, TensExpr) and term.nocoeff == main:
+                coefficient += term.coeff
+        return cancel(coefficient)
+
+    if main_coefficient(continuity, main_continuity) != 1:
+        raise ValueError("The main density time derivative must have coefficient one.")
+    if main_coefficient(momentum, main_momentum) != 1:
+        raise ValueError("The main momentum time derivative must have coefficient one.")
+    density_rhs = canonical(main_continuity - continuity)
+    momentum_rhs = canonical(main_momentum - momentum)
+
+    def momentum_rhs_at(index):
+        return rename_free_index(momentum_rhs, momentum_index, index)
+
+    source_uses = []
+
+    def source(expression, available_order, source_order, name):
+        if source_order < available_order:
+            raise ValueError(
+                "Step 8 needs the " + name + " prescription through O(epsilon**"
+                + str(available_order) + "), but only O(epsilon**"
+                + str(source_order) + ") is available. Increase the input order.")
+        source_uses.append((name, available_order, source_order))
+        return truncate_epsilon(expression, available_order)
+
+    def replace_once(expression, cutoff):
+        """Replace one temporal layer without recursing into its new RHS."""
+        result = []
+        for term in terms_of(expression):
+            power = epsilon_power(term)
+            if power >= cutoff:
+                continue
+            # An outer epsilon**power changes the accuracy needed inside.
+            available_order = cutoff - power
+            factors = []
+            for factor in factors_of(term):
+                if isinstance(factor, Tensor) and isinstance(factor.component, DerivativeHead):
+                    argument, times, indices = derivative_parts(factor)
+                    if times == 0:
+                        replacement = replace_once(argument, available_order)
+                        factor = differentiate(replacement, 0, indices)
+                    else:
+                        if argument == rho_physical:
+                            replacement = source(density_rhs, available_order,
+                                                 continuity_remainder, "continuity")
+                        elif isinstance(argument, Tensor) and argument.component == rho_u_physical:
+                            index = argument.get_indices()[0]
+                            replacement = source(momentum_rhs_at(index), available_order,
+                                                 momentum_remainder, "momentum")
+                        elif isinstance(argument, Tensor) and argument.component == rho_uu_physical:
+                            j, k = argument.get_indices()
+                            density_time = source(density_rhs, available_order,
+                                                  continuity_remainder, "continuity")
+                            momentum_j_time = source(momentum_rhs_at(j), available_order,
+                                                     momentum_remainder, "momentum")
+                            momentum_k_time = source(momentum_rhs_at(k), available_order,
+                                                     momentum_remainder, "momentum")
+                            replacement = (u_physical(j) * momentum_k_time
+                                           + u_physical(k) * momentum_j_time
+                                           - u_physical(j) * u_physical(k) * density_time)
+                        elif isinstance(argument, Tensor) and argument.component == u_physical:
+                            j = argument.get_indices()[0]
+                            density_time = source(density_rhs, available_order,
+                                                  continuity_remainder, "continuity")
+                            momentum_time = source(momentum_rhs_at(j), available_order,
+                                                   momentum_remainder, "momentum")
+                            replacement = (momentum_time - u_physical(j) * density_time) / rho_physical
+                        elif isinstance(argument, (Add, TensAdd, Mul, TensMul, Pow)):
+                            # Expand only ONE time derivative by the product
+                            # rule. Spatial derivatives remain scoped.
+                            replacement = replace_once(_differentiate_once(argument), available_order)
+                        else:
+                            raise ValueError("No time prescription for " + str(argument))
+                        factor = differentiate(replacement, times - 1, indices)
+                factors.append(factor)
+            result.append(product_of(factors))
+        return truncate_epsilon(TensAdd(*result), cutoff)
+
+    equations = []
+    stats = {}
+    for kind, equation, main, cutoff in (
+            ("continuity", continuity, main_continuity, continuity_remainder),
+            ("momentum", momentum, main_momentum, momentum_remainder)):
+        correction = canonical(equation - main)
+        history = []
+        source_uses.clear()
+        initial_times = count_time_derivatives(correction)
+        for iteration in range(max_passes):
+            if count_time_derivatives(correction) == 0:
+                break
+            correction = replace_once(correction, cutoff)
+            remaining_times = count_time_derivatives(correction)
+            history.append({"pass": iteration + 1, "terms": count_terms(correction + main),
+                            "additional_time_derivatives": remaining_times})
+            if verbose:
+                print("  " + kind + ", pass " + str(iteration + 1) + ": "
+                      + str(history[-1]["terms"]) + " terms, " + str(remaining_times)
+                      + " additional time derivatives", flush=True)
+        if count_time_derivatives(correction):
+            raise RuntimeError("Step 8 did not finish within " + str(max_passes)
+                               + " passes for " + kind + ". No reduced equation is returned.")
+        result = canonical(main + correction)
+        equations.append(result)
+        stats[kind] = {
+            "terms_before": count_terms(equation), "terms_after": count_terms(result),
+            "additional_time_derivatives_before": initial_times,
+            "additional_time_derivatives_after": 0,
+            "passes": len(history), "remainder_order": cutoff,
+            "source_substitutions": len(source_uses),
+            "minimum_source_accuracy_margin": min(
+                (supplied - needed for name, needed, supplied in source_uses), default=None),
+            "history": history,
+        }
+    return equations[0], equations[1], stats
+
+
+# ---------------------------------------------------------------------------
+# Step 9: weak compressibility (density expressed through pressure).
+# ---------------------------------------------------------------------------
+def substitute_density_with_pressure(equation, remainder_order):
+    """Substitute the equation of state inside every derivative and product.
+
+    An inverse density, if present at a higher order, is expanded by the
+    binomial formula. We keep enough terms even when its surrounding term
+    carries a negative power of epsilon. Positive density powers expand
+    directly. The background density is constant and nonzero.
+    """
+    pressure_part = 3 * epsilon**2 * p * Delta_t_0**2 / Delta_x_0**2
+    density = rho_reference + pressure_part
+    replacements = {
+        rho_physical: density,
+        rho_u_physical: lambda j: density * u_physical(j),
+        rho_uu_physical: lambda j, k: density * u_physical(j) * u_physical(k),
+    }
+
+    inverse_powers = []
+    for power in sympify(equation).atoms(Pow):
+        if power.base == rho_physical and power.exp.is_Integer and power.exp < 0:
+            inverse_powers.append(power)
+
+    if inverse_powers:
+        def lowest_power(expression):
+            powers = []
+            for term in terms_of(expression):
+                power = epsilon_power(term)
+                for factor in factors_of(term):
+                    if isinstance(factor, Tensor) and isinstance(factor.component, DerivativeHead):
+                        argument, times, indices = derivative_parts(factor)
+                        power += lowest_power(argument)
+                powers.append(power)
+            return min(powers, default=0)
+
+        required_order = max(0, remainder_order - lowest_power(equation))
+        for power in inverse_powers:
+            expansion = S.Zero
+            for number in range((required_order + 1) // 2):
+                expansion += (binomial(power.exp, number)
+                              * rho_reference**(power.exp - number)
+                              * pressure_part**number)
+            replacements[power] = expansion
+
+    result = replace_fields(equation, replacements)
+    return truncate_epsilon(result, remainder_order)
+
+
+def apply_weak_compressibility(continuity, momentum, continuity_remainder,
+                              momentum_remainder):
+    """Introduce pressure in each equation independently, keeping its accuracy.
+
+    Substitute density, momentum and momentum flux, also inside derivatives.
+    Use derivative linearity and discard terms at or above the remainder.
+    Divide continuity by the constant rho_0. Products remain inside their
+    derivatives; no continuity equation is used to simplify momentum.
+    """
+    for order in (continuity_remainder, momentum_remainder):
+        if not isinstance(order, (int, Integer)) or order <= 0:
+            raise ValueError("Step 9 requires positive integer remainder orders.")
+
+    converted_continuity = canonical(substitute_density_with_pressure(
+        continuity, continuity_remainder) / rho_reference)
+    converted_momentum = substitute_density_with_pressure(momentum, momentum_remainder)
+
+    stats = {
+        "continuity": {
+            "terms_before": count_terms(continuity),
+            "terms_after": count_terms(converted_continuity),
+            "remainder_order": continuity_remainder,
+        },
+        "momentum": {
+            "terms_before": count_terms(momentum),
+            "terms_after": count_terms(converted_momentum),
+            "remainder_order": momentum_remainder,
+        },
+    }
+    return converted_continuity, converted_momentum, stats
+
+
+# ---------------------------------------------------------------------------
 # LaTeX: retain the existing linear-equation layout exactly.
 # This view is used ONLY to choose display ordering and dummy-index letters.
 # The derivation itself never stores or manipulates derivative-marker products.
@@ -679,7 +981,7 @@ def _print_linear_latex(equation, remainder_order=None):
         rho_reference: r"\rho_0",
     }
 
-    equation = canon_bp(sympify(equation).expand())
+    equation = canonical(equation)
     if isinstance(equation, (Add, TensAdd)):
         terms = equation.args
     else:
@@ -862,6 +1164,8 @@ def _print_linear_latex(equation, remainder_order=None):
 
 def _scoped_latex(expression, labels=None, reserved_labels=None):
     """Recursive formatter for products/sums inside derivative arguments."""
+    if isinstance(expression, TensExpr):
+        expression = expression.doit()
     symbol_names = {tau: r"\tau^\star", Delta_x_0: r"\Delta x_0",
                     Delta_t_0: r"\Delta t_0", rho_reference: r"\rho_0",
                     rho: r"\rho^\star", rho_physical: r"\rho"}
@@ -933,7 +1237,10 @@ def _scoped_latex(expression, labels=None, reserved_labels=None):
         return latex(Symbol(head.name)) + ("_{" + " ".join(letters) + "}" if letters else "")
 
     pieces = []
-    for term in terms_of(expression):
+    # Keep a collected scalar coefficient together, just as in the linear
+    # printer; do not repeat the same derivative for each scalar monomial.
+    terms = expression.args if isinstance(expression, (Add, TensAdd)) else [expression]
+    for term in terms:
         scalar = term.coeff if isinstance(term, TensExpr) else term
         sign = "- " if scalar.could_extract_minus_sign() else ("+ " if pieces else "")
         magnitude = -scalar if scalar.could_extract_minus_sign() else scalar
@@ -960,7 +1267,16 @@ def print_latex(equation, remainder_order=None):
         return
     print(r"\begin{equation}")
     print(r"\begin{gathered}")
-    print(_scoped_latex(equation))
+    # Nonlinear Step 8 terms need the scoped printer. Keep each outer term
+    # on a separate line; products inside derivatives retain their brackets.
+    terms = equation.args if isinstance(equation, (Add, TensAdd)) else [equation]
+    for number, term in enumerate(terms):
+        text = _scoped_latex(term)
+        if number:
+            print(r"\\")
+            if not text.startswith("- "):
+                text = "+ " + text
+        print(text)
     if remainder_order is None:
         print("= 0")
     else:
@@ -992,16 +1308,17 @@ def expression_text(expression):
 
 
 # ---------------------------------------------------------------------------
-# Run the same seven steps, in the same order as srt_epde_core.py.
-# No Step 8 time eliminations or flow-regime assumptions are made.
+# Run Steps 1--9 in order. Steps 1--8 are retained unchanged.
 # ---------------------------------------------------------------------------
-def run_epde(order=None, verbose=True):
+def run_epde(order=None, verbose=True, include_step8=True, include_step9=True):
     global LHSCoefficients, lowerOrderSubstitutions
     global continuityEquations, momentumEquations, q
     global continuityEquationsProcessed, momentumEquationsProcessed
     global continuityEquation, momentumEquation
     global continuityEquationPhysical, momentumEquationPhysical
     global continuityPhysicalRemainderOrder, momentumPhysicalRemainderOrder
+    global continuityEquationTimeReduced, momentumEquationTimeReduced, timeEliminationStats
+    global continuityEquationPressure, momentumEquationPressure, weakCompressibilityStats
     define_expansion_parts(R if order is None else order)
 
     def show(label, equations):
@@ -1087,12 +1404,55 @@ def run_epde(order=None, verbose=True):
             print_latex(momentumEquationPhysical, momentumPhysicalRemainderOrder)
             print()
 
+    continuityEquationTimeReduced = momentumEquationTimeReduced = None
+    timeEliminationStats = None
+    if R >= 3 and include_step8:
+        if verbose:
+            print("Step 8: Eliminating additional time derivatives...", flush=True)
+        continuityEquationTimeReduced, momentumEquationTimeReduced, timeEliminationStats = (
+            eliminate_time_derivatives(continuityEquationPhysical, momentumEquationPhysical,
+                                       continuityPhysicalRemainderOrder, momentumPhysicalRemainderOrder,
+                                       verbose=verbose))
+        if verbose:
+            print("Step 8 finished.\n")
+            for kind, equation, remainder in (
+                    ("continuity", continuityEquationTimeReduced, continuityPhysicalRemainderOrder),
+                    ("momentum", momentumEquationTimeReduced, momentumPhysicalRemainderOrder)):
+                summary = timeEliminationStats[kind]
+                print("%", kind.capitalize(), "terms:", summary["terms_before"], "->", summary["terms_after"])
+                print("% Physical", kind, "equation (Step 8), R =", R)
+                print_latex(equation, remainder)
+                print()
+
+    continuityEquationPressure = momentumEquationPressure = None
+    weakCompressibilityStats = None
+    if R >= 3 and include_step8 and include_step9:
+        if verbose:
+            print("Step 9: Substituting density using pressure...", flush=True)
+        continuityEquationPressure, momentumEquationPressure, weakCompressibilityStats = (
+            apply_weak_compressibility(
+                continuityEquationTimeReduced, momentumEquationTimeReduced,
+                continuityPhysicalRemainderOrder, momentumPhysicalRemainderOrder))
+        if verbose:
+            print("Step 9 finished. Pressure time derivatives are retained.\n")
+            for kind, equation, remainder in (
+                    ("continuity", continuityEquationPressure, continuityPhysicalRemainderOrder),
+                    ("momentum", momentumEquationPressure, momentumPhysicalRemainderOrder)):
+                summary = weakCompressibilityStats[kind]
+                print("%", kind.capitalize(), "terms:", summary["terms_before"], "->", summary["terms_after"])
+                print("% Pressure and velocity", kind, "equation (Step 9), R =", R)
+                print_latex(equation, remainder)
+                print()
+
     # Preserve the familiar variable names, and also return them for testing.
     names = ("LHSCoefficients", "lowerOrderSubstitutions", "continuityEquations",
              "momentumEquations", "continuityEquationsProcessed", "momentumEquationsProcessed",
              "continuityEquation", "momentumEquation", "continuityEquationPhysical",
              "momentumEquationPhysical", "continuityPhysicalRemainderOrder",
-             "momentumPhysicalRemainderOrder")
+             "momentumPhysicalRemainderOrder", "continuityEquationTimeReduced",
+             "momentumEquationTimeReduced", "timeEliminationStats",
+             "continuityEquationPressure", "momentumEquationPressure",
+             "weakCompressibilityStats")
     return {name: globals()[name] for name in names}
 
 
