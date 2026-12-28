@@ -1,4 +1,4 @@
-"""SRT EPDE, Steps 1--9, with derivatives that retain their arguments.
+"""SRT EPDE, Steps 1--10, with derivatives that retain their arguments.
 
 Run this file beside evaluate_feq_sum.py and d3q27_lattice_sums.py.
 Change R below to select the expansion order. Importing the file defines
@@ -11,9 +11,11 @@ Step 8 eliminates additional time derivatives using the physical equations.
 It keeps spatial products scoped and makes no density-scaling assumption.
 Step 9 substitutes density using pressure in each equation independently.
 Products remain scoped, and pressure time derivatives are retained.
+Step 10 uses continuity to replace velocity divergence in momentum,
+including its derivatives and the retained continuity corrections.
 """
 
-R = 3
+R = 5
 
 from hashlib import sha256
 from functools import lru_cache
@@ -922,6 +924,158 @@ def apply_weak_compressibility(continuity, momentum, continuity_remainder,
 
 
 # ---------------------------------------------------------------------------
+# Step 10: use continuity to simplify momentum.
+# ---------------------------------------------------------------------------
+def _contains_free_velocity_component(expression, index):
+    """Does this free index label a velocity component, possibly under derivatives?"""
+    if not isinstance(expression, TensExpr) or index not in expression.get_free_indices():
+        return False
+    for term in terms_of(expression):
+        for factor in factors_of(term):
+            if not isinstance(factor, Tensor):
+                continue
+            if factor.component == u_physical and factor.get_indices()[0] == index:
+                return True
+            if isinstance(factor.component, DerivativeHead):
+                argument, times, indices = derivative_parts(factor)
+                if _contains_free_velocity_component(argument, index):
+                    return True
+    return False
+
+
+def expose_velocity_divergence(expression):
+    """Apply the spatial product rule only where it can expose a divergence.
+
+    For example, differentiate u_j*u_q in x_j, but keep a Laplacian of a
+    product grouped. Also inspect products nested inside other derivatives.
+    A contraction imposed by an extended delta is not a velocity divergence.
+    """
+    result = []
+    for term in terms_of(expression):
+        factors = []
+        for factor in factors_of(term):
+            if isinstance(factor, Tensor) and isinstance(factor.component, DerivativeHead):
+                argument, times, indices = derivative_parts(factor)
+                argument = expose_velocity_divergence(argument)
+                chosen = None
+                if not (isinstance(argument, Tensor) and argument.component == u_physical):
+                    for number, index in enumerate(indices):
+                        if _contains_free_velocity_component(argument, -index):
+                            chosen = number
+                            break
+                if chosen is None:
+                    factor = differentiate(argument, times, indices)
+                else:
+                    partial = _differentiate_once(argument, indices[chosen])
+                    remaining = indices[:chosen] + indices[chosen + 1:]
+                    factor = expose_velocity_divergence(differentiate(partial, times, remaining))
+            factors.append(factor)
+        result.append(product_of(factors))
+    return canonical(TensAdd(*result))
+
+
+def substitute_velocity_divergence(expression, prescription, remainder_order,
+                                  source_order):
+    """Replace div(u) and its derivatives, also inside scoped products.
+
+    prescription is the right side of div(u) = prescription + O(epsilon**source_order).
+    The outer epsilon power determines how accurate each substitution must be.
+    """
+    source_uses = []
+
+    def replace(expression, cutoff):
+        result = []
+        for term in terms_of(expression):
+            power = epsilon_power(term)
+            if power >= cutoff:
+                continue
+            required_order = cutoff - power
+            factors = []
+            for factor in factors_of(term):
+                if isinstance(factor, Tensor) and isinstance(factor.component, DerivativeHead):
+                    argument, times, indices = derivative_parts(factor)
+                    contraction = None
+                    if isinstance(argument, Tensor) and argument.component == u_physical:
+                        velocity_index = argument.get_indices()[0]
+                        for number, index in enumerate(indices):
+                            if index == -velocity_index:
+                                contraction = number
+                                break
+                    if contraction is None:
+                        factor = differentiate(replace(argument, required_order), times, indices)
+                    else:
+                        if source_order < required_order:
+                            raise ValueError(
+                                "Step 10 needs continuity through O(epsilon**"
+                                + str(required_order) + "), but only O(epsilon**"
+                                + str(source_order) + ") is available.")
+                        source_uses.append(required_order)
+                        remaining = indices[:contraction] + indices[contraction + 1:]
+                        factor = differentiate(truncate_epsilon(prescription, required_order),
+                                               times, remaining)
+                factors.append(factor)
+            result.append(product_of(factors))
+        return truncate_epsilon(TensAdd(*result), cutoff)
+
+    return replace(expression, remainder_order), source_uses
+
+
+def simplify_momentum_with_continuity(continuity, momentum, continuity_remainder,
+                                      momentum_remainder):
+    """Obtain a divergence prescription, substitute it, and divide by rho_0.
+
+    Continuity itself is left unchanged. Its corrections may hide further
+    divergences: div(p*u) = u.grad(p) + p*div(u), for example. Resolve these
+    by repeated substitution at the retained epsilon order. Every feedback
+    term must carry a positive power of epsilon, so the iteration terminates.
+    Pressure time derivatives remain permitted; remainder orders are unchanged.
+    """
+    for order in (continuity_remainder, momentum_remainder):
+        if not isinstance(order, (int, Integer)) or order <= 0:
+            raise ValueError("Step 10 requires positive integer remainder orders.")
+    if isinstance(continuity, TensExpr) and continuity.get_free_indices():
+        raise ValueError("The continuity equation must be a scalar.")
+    if not isinstance(momentum, TensExpr) or len(momentum.get_free_indices()) != 1:
+        raise ValueError("The momentum equation must have one free index.")
+
+    j = TensorIndex("j", space)
+    divergence = Derivative(u_physical(j), spatial_indices=[-j])
+    exposed_continuity = expose_velocity_divergence(continuity)
+    correction = canonical(exposed_continuity - divergence)
+    if any(epsilon_power(term) <= 0 for term in terms_of(correction)):
+        raise ValueError("Continuity must have div(u) as its only zeroth-order term.")
+
+    # Start with div(u)=0 at leading order. Each pass recovers more orders;
+    # all retained feedback is included before the prescription is used.
+    prescription = S.Zero
+    for iteration in range(continuity_remainder + 1):
+        updated, unused = substitute_velocity_divergence(
+            -correction, prescription, continuity_remainder, continuity_remainder)
+        if updated == prescription:
+            break
+        prescription = updated
+    else:
+        raise RuntimeError("The continuity divergence prescription did not converge.")
+
+    exposed_momentum = expose_velocity_divergence(momentum)
+    result, source_uses = substitute_velocity_divergence(
+        exposed_momentum, prescription, momentum_remainder, continuity_remainder)
+    result = canonical(result / rho_reference)
+    stats = {
+        "terms_before": count_terms(momentum),
+        "terms_after_product_rule": count_terms(exposed_momentum),
+        "terms_after": count_terms(result),
+        "divergence_prescription_terms": count_terms(prescription),
+        "prescription_passes": iteration + 1,
+        "source_substitutions": len(source_uses),
+        "minimum_source_accuracy_margin": min(
+            (continuity_remainder - required for required in source_uses), default=None),
+        "remainder_order": momentum_remainder,
+    }
+    return result, prescription, stats
+
+
+# ---------------------------------------------------------------------------
 # LaTeX: retain the existing linear-equation layout exactly.
 # This view is used ONLY to choose display ordering and dummy-index letters.
 # The derivation itself never stores or manipulates derivative-marker products.
@@ -1308,9 +1462,10 @@ def expression_text(expression):
 
 
 # ---------------------------------------------------------------------------
-# Run Steps 1--9 in order. Steps 1--8 are retained unchanged.
+# Run Steps 1--10 in order. Steps 1--9 are retained unchanged.
 # ---------------------------------------------------------------------------
-def run_epde(order=None, verbose=True, include_step8=True, include_step9=True):
+def run_epde(order=None, verbose=True, include_step8=True, include_step9=True,
+             include_step10=True):
     global LHSCoefficients, lowerOrderSubstitutions
     global continuityEquations, momentumEquations, q
     global continuityEquationsProcessed, momentumEquationsProcessed
@@ -1319,6 +1474,7 @@ def run_epde(order=None, verbose=True, include_step8=True, include_step9=True):
     global continuityPhysicalRemainderOrder, momentumPhysicalRemainderOrder
     global continuityEquationTimeReduced, momentumEquationTimeReduced, timeEliminationStats
     global continuityEquationPressure, momentumEquationPressure, weakCompressibilityStats
+    global momentumEquationFinal, velocityDivergencePrescription, continuitySimplificationStats
     define_expansion_parts(R if order is None else order)
 
     def show(label, equations):
@@ -1444,6 +1600,22 @@ def run_epde(order=None, verbose=True, include_step8=True, include_step9=True):
                 print_latex(equation, remainder)
                 print()
 
+    momentumEquationFinal = velocityDivergencePrescription = continuitySimplificationStats = None
+    if R >= 3 and include_step8 and include_step9 and include_step10:
+        if verbose:
+            print("Step 10: Using continuity to simplify momentum...", flush=True)
+        momentumEquationFinal, velocityDivergencePrescription, continuitySimplificationStats = (
+            simplify_momentum_with_continuity(
+                continuityEquationPressure, momentumEquationPressure,
+                continuityPhysicalRemainderOrder, momentumPhysicalRemainderOrder))
+        if verbose:
+            print("Step 10 finished.\n")
+            summary = continuitySimplificationStats
+            print("% Momentum terms:", summary["terms_before"], "->", summary["terms_after"])
+            print("% Final momentum equation (Step 10), R =", R)
+            print_latex(momentumEquationFinal, momentumPhysicalRemainderOrder)
+            print()
+
     # Preserve the familiar variable names, and also return them for testing.
     names = ("LHSCoefficients", "lowerOrderSubstitutions", "continuityEquations",
              "momentumEquations", "continuityEquationsProcessed", "momentumEquationsProcessed",
@@ -1452,7 +1624,8 @@ def run_epde(order=None, verbose=True, include_step8=True, include_step9=True):
              "momentumPhysicalRemainderOrder", "continuityEquationTimeReduced",
              "momentumEquationTimeReduced", "timeEliminationStats",
              "continuityEquationPressure", "momentumEquationPressure",
-             "weakCompressibilityStats")
+             "weakCompressibilityStats", "momentumEquationFinal",
+             "velocityDivergencePrescription", "continuitySimplificationStats")
     return {name: globals()[name] for name in names}
 
 
